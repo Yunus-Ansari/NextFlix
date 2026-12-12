@@ -5,6 +5,7 @@ import { ArrowLeft, Calendar, Layers, Star, Youtube } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { TvEpisodeSelector } from "@/components/TvEpisodeSelector";
 import { MediaExtras } from "@/components/MediaExtras";
+import { ShareButton } from "@/components/ShareButton";
 import { getTmdbImageUrl } from "@/lib/media";
 import { getTvDetails, getTvSeasonDetails } from "@/lib/tmdb";
 
@@ -146,12 +147,19 @@ export default async function TvPage({ params, searchParams }: TvPageProps) {
                   href={`https://www.youtube.com/watch?v=${trailer.key}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 rounded-lg bg-red-500/15 px-3 py-1 text-red-500 transition hover:bg-red-500/25"
+                  className="flex min-h-[40px] items-center gap-1.5 rounded-xl bg-red-500/15 px-3.5 py-2 text-red-500 transition hover:bg-red-500/25"
                 >
                   <Youtube className="h-4 w-4" />
                   Watch Trailer
                 </a>
               )}
+
+              <ShareButton
+                label="Share Series"
+                mediaTitle={show.name}
+                mediaSubtitle={`${show.number_of_seasons} Seasons`}
+                sharePath={`/tv/${show.id}?s=${initialSeason}&e=${initialEpisode}`}
+              />
             </div>
 
             {/* Genres */}

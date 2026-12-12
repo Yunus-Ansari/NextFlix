@@ -2,21 +2,41 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 
-export type ThemeId = "rose" | "ocean" | "emerald" | "light";
+export type ThemeId =
+  | "rose"
+  | "ocean"
+  | "emerald"
+  | "violet"
+  | "amber"
+  | "light"
+  | "sky-light"
+  | "sage-light"
+  | "lavender-light";
 
 export interface ThemeOption {
   id: ThemeId;
   label: string;
   swatch: string;
+  bgPreview: string;
   mode: "dark" | "light";
 }
 
-export const THEME_OPTIONS: ThemeOption[] = [
-  { id: "rose", label: "Crimson Cinema", swatch: "#f43f5e", mode: "dark" },
-  { id: "ocean", label: "Deep Indigo", swatch: "#3b82f6", mode: "dark" },
-  { id: "emerald", label: "Emerald Noir", swatch: "#10b981", mode: "dark" },
-  { id: "light", label: "Warm Ivory", swatch: "#e11d48", mode: "light" },
+export const DARK_THEMES: ThemeOption[] = [
+  { id: "rose", label: "Crimson Cinema", swatch: "#f43f5e", bgPreview: "#0a0a0f", mode: "dark" },
+  { id: "ocean", label: "Deep Indigo", swatch: "#3b82f6", bgPreview: "#070b14", mode: "dark" },
+  { id: "emerald", label: "Emerald Noir", swatch: "#10b981", bgPreview: "#050908", mode: "dark" },
+  { id: "violet", label: "Cyber Violet", swatch: "#a855f7", bgPreview: "#090712", mode: "dark" },
+  { id: "amber", label: "Royal Gold", swatch: "#f59e0b", bgPreview: "#0c0a08", mode: "dark" },
 ];
+
+export const LIGHT_THEMES: ThemeOption[] = [
+  { id: "light", label: "Warm Ivory", swatch: "#e11d48", bgPreview: "#f6f6f9", mode: "light" },
+  { id: "sky-light", label: "Sky Mist", swatch: "#2563eb", bgPreview: "#f1f6fc", mode: "light" },
+  { id: "sage-light", label: "Sage Paper", swatch: "#059669", bgPreview: "#f2f8f5", mode: "light" },
+  { id: "lavender-light", label: "Lavender Silk", swatch: "#7c3aed", bgPreview: "#f6f4fb", mode: "light" },
+];
+
+export const THEME_OPTIONS: ThemeOption[] = [...DARK_THEMES, ...LIGHT_THEMES];
 
 export const THEME_STORAGE_KEY = "nextflix_theme";
 
@@ -32,8 +52,9 @@ const ThemeContext = createContext<ThemeContextValue>({
 
 function applyThemeToDom(themeId: ThemeId) {
   const root = document.documentElement;
+  const option = THEME_OPTIONS.find((t) => t.id === themeId);
   root.setAttribute("data-theme", themeId);
-  if (themeId === "light") {
+  if (option?.mode === "light") {
     root.classList.remove("dark");
   } else {
     root.classList.add("dark");
@@ -50,7 +71,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       ) as ThemeId | null;
       if (saved && THEME_OPTIONS.some((t) => t.id === saved)) {
         applyThemeToDom(saved);
-        // Sync React state after reading persisted preference
         queueMicrotask(() => setThemeState(saved));
       } else {
         applyThemeToDom("rose");

@@ -248,7 +248,7 @@ export function BrowseClient({
         {/* Featured Hero Banner (persistent height so switching tabs/filters never jumps the page) */}
         {heroItem && heroInfo && heroBackdrop && (
           <section className="relative mb-6 overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-zinc-900 sm:mb-8">
-            <div className="relative h-[270px] w-full sm:h-[380px] md:h-[420px]">
+            <div className="relative h-[250px] w-full sm:h-[380px] md:h-[420px]">
               <Image
                 src={heroBackdrop}
                 alt={heroInfo.title}

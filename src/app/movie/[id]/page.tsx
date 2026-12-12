@@ -5,6 +5,7 @@ import { ArrowLeft, Calendar, Clock, Star, Youtube } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { VidfastPlayer } from "@/components/VidfastPlayer";
 import { MediaExtras } from "@/components/MediaExtras";
+import { ShareButton } from "@/components/ShareButton";
 import { WatchHistoryTracker } from "@/components/WatchHistoryTracker";
 import { getMovieEmbedUrl, getTmdbImageUrl } from "@/lib/media";
 import { getMovieDetails } from "@/lib/tmdb";
@@ -78,6 +79,9 @@ export default async function MoviePage({ params }: MoviePageProps) {
           embedUrl={embedUrl}
           title={movie.title}
           subtitle={movie.tagline || `Movie · ${releaseYear}`}
+          shareTitle={movie.title}
+          shareSubtitle={`Movie · ${releaseYear}`}
+          sharePath={`/movie/${movie.id}`}
         />
 
         {/* Movie Details Section */}
@@ -132,12 +136,19 @@ export default async function MoviePage({ params }: MoviePageProps) {
                   href={`https://www.youtube.com/watch?v=${trailer.key}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 rounded-lg bg-red-500/15 px-3 py-1 text-red-500 transition hover:bg-red-500/25"
+                  className="flex min-h-[40px] items-center gap-1.5 rounded-xl bg-red-500/15 px-3.5 py-2 text-red-500 transition hover:bg-red-500/25"
                 >
                   <Youtube className="h-4 w-4" />
                   Watch Trailer
                 </a>
               )}
+
+              <ShareButton
+                label="Share Movie"
+                mediaTitle={movie.title}
+                mediaSubtitle={`Movie · ${releaseYear}`}
+                sharePath={`/movie/${movie.id}`}
+              />
             </div>
 
             {/* Genres */}

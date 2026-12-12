@@ -11,7 +11,6 @@ import {
   LayoutDashboard,
   Loader2,
   LogOut,
-  Palette,
   Save,
   Settings,
   ShieldCheck,
@@ -22,7 +21,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { Navbar } from "@/components/Navbar";
 import { triggerNavigationLoader } from "@/components/NavigationProgress";
 import { SignedOutCard } from "@/components/SignedOutCard";
-import { THEME_OPTIONS, useTheme } from "@/components/ThemeProvider";
+import { ThemePicker } from "@/components/ThemePicker";
 import type { HistoryEntry } from "@/app/history/page";
 
 type ProfileSection = "overview" | "settings" | "security";
@@ -58,7 +57,6 @@ const PROFILE_TABS: Array<{
 export default function ProfilePage() {
   const router = useRouter();
   const { user, loading: authLoading, setUser, logout } = useAuth();
-  const { theme, setTheme } = useTheme();
 
   const [activeSection, setActiveSection] = useState<ProfileSection>("overview");
 
@@ -422,40 +420,7 @@ export default function ProfilePage() {
 
                   {/* Theme Preference inside Settings */}
                   <div className="border-t border-[var(--border-subtle)] pt-6">
-                    <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                      <Palette className="h-4 w-4 text-[var(--accent)]" />
-                      App Theme
-                    </p>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      {THEME_OPTIONS.map((option) => {
-                        const isSelected = theme === option.id;
-                        return (
-                          <button
-                            key={option.id}
-                            type="button"
-                            onClick={() => setTheme(option.id)}
-                            className={`flex min-h-[54px] cursor-pointer flex-col justify-between rounded-2xl border p-3 text-left transition ${
-                              isSelected
-                                ? "border-[var(--accent)] bg-[var(--accent-soft)]"
-                                : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 hover:border-[var(--accent)]/50"
-                            }`}
-                          >
-                            <div className="flex w-full items-center justify-between">
-                              <span
-                                className="h-4 w-4 rounded-full border border-white/25"
-                                style={{ backgroundColor: option.swatch }}
-                              />
-                              {isSelected && (
-                                <Check className="h-3.5 w-3.5 text-[var(--accent)]" />
-                              )}
-                            </div>
-                            <span className="mt-1.5 text-xs font-semibold text-[var(--text-primary)]">
-                              {option.label}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <ThemePicker columns={4} />
                   </div>
                 </section>
               )}

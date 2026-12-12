@@ -17,10 +17,12 @@ export const metadata: Metadata = {
 const THEME_INIT_SCRIPT = `
 (function() {
   try {
+    var darkIds = ['rose','ocean','emerald','violet','amber'];
+    var lightIds = ['light','sky-light','sage-light','lavender-light'];
     var t = localStorage.getItem('nextflix_theme');
-    if (t === 'rose' || t === 'ocean' || t === 'emerald' || t === 'light') {
+    if (darkIds.indexOf(t) !== -1 || lightIds.indexOf(t) !== -1) {
       document.documentElement.setAttribute('data-theme', t);
-      if (t === 'light') document.documentElement.classList.remove('dark');
+      if (lightIds.indexOf(t) !== -1) document.documentElement.classList.remove('dark');
       else document.documentElement.classList.add('dark');
     }
   } catch (e) {}

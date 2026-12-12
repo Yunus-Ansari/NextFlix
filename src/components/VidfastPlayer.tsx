@@ -9,18 +9,25 @@ import {
   PlayCircle,
   RefreshCw,
 } from "lucide-react";
+import { ShareButton } from "@/components/ShareButton";
 
 interface VidfastPlayerProps {
   /** Full Vidfast iframe URL, e.g. https://vidfast.vc/movie/550 or https://vidfast.vc/tv/95396/1/1 */
   embedUrl: string;
   title: string;
   subtitle?: string;
+  shareTitle?: string;
+  shareSubtitle?: string;
+  sharePath?: string;
 }
 
 export function VidfastPlayer({
   embedUrl,
   title,
   subtitle,
+  shareTitle,
+  shareSubtitle,
+  sharePath,
 }: VidfastPlayerProps) {
   // Changing reloadKey forces React to remount the iframe if the user clicks Reload
   const [reloadKey, setReloadKey] = useState(0);
@@ -96,6 +103,13 @@ export function VidfastPlayer({
               </>
             )}
           </button>
+
+          <ShareButton
+            compact
+            mediaTitle={shareTitle || title}
+            mediaSubtitle={shareSubtitle || subtitle}
+            sharePath={sharePath}
+          />
 
           <a
             href={embedUrl}

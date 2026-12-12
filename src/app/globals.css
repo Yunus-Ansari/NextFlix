@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
-/* Default Theme: Crimson Cinema */
+/* ================= DARK THEMES ================= */
+
+/* 1. Crimson Cinema (Default Dark) */
 :root,
 [data-theme="rose"] {
   --bg-app: #0a0a0f;
@@ -11,6 +13,7 @@
   --bg-glow-1: rgba(244, 63, 94, 0.14);
   --bg-glow-2: rgba(168, 85, 247, 0.08);
   --border-subtle: rgba(255, 255, 255, 0.08);
+  --card-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.5);
   --text-primary: #f5f5f7;
   --text-muted: #9ca3af;
   --accent: #f43f5e;
@@ -20,7 +23,7 @@
   --accent-glow: rgba(244, 63, 94, 0.35);
 }
 
-/* Theme 2: Deep Indigo (refined calm blue-indigo instead of harsh cyan) */
+/* 2. Deep Indigo */
 [data-theme="ocean"] {
   --bg-app: #070b14;
   --bg-surface: rgba(17, 25, 45, 0.78);
@@ -30,6 +33,7 @@
   --bg-glow-1: rgba(59, 130, 246, 0.16);
   --bg-glow-2: rgba(99, 102, 241, 0.1);
   --border-subtle: rgba(255, 255, 255, 0.08);
+  --card-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.52);
   --text-primary: #f1f5f9;
   --text-muted: #94a3b8;
   --accent: #3b82f6;
@@ -39,7 +43,7 @@
   --accent-glow: rgba(59, 130, 246, 0.35);
 }
 
-/* Theme 3: Emerald Noir */
+/* 3. Emerald Noir */
 [data-theme="emerald"] {
   --bg-app: #050908;
   --bg-surface: rgba(13, 24, 20, 0.8);
@@ -49,6 +53,7 @@
   --bg-glow-1: rgba(16, 185, 129, 0.15);
   --bg-glow-2: rgba(20, 184, 166, 0.08);
   --border-subtle: rgba(255, 255, 255, 0.08);
+  --card-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.55);
   --text-primary: #ecfdf5;
   --text-muted: #9ca3af;
   --accent: #10b981;
@@ -58,23 +63,126 @@
   --accent-glow: rgba(16, 185, 129, 0.35);
 }
 
-/* Theme 4: Warm Ivory (Light Theme) */
+/* 4. Cyber Violet */
+[data-theme="violet"] {
+  --bg-app: #090712;
+  --bg-surface: rgba(22, 17, 38, 0.8);
+  --bg-surface-solid: #161126;
+  --bg-elevated: rgba(34, 26, 56, 0.74);
+  --bg-nav: rgba(9, 7, 18, 0.82);
+  --bg-glow-1: rgba(168, 85, 247, 0.16);
+  --bg-glow-2: rgba(236, 72, 153, 0.09);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --card-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.55);
+  --text-primary: #f5f3ff;
+  --text-muted: #a1a1aa;
+  --accent: #a855f7;
+  --accent-hover: #9333ea;
+  --accent-soft: rgba(168, 85, 247, 0.16);
+  --accent-text: #d8b4fe;
+  --accent-glow: rgba(168, 85, 247, 0.35);
+}
+
+/* 5. Royal Gold */
+[data-theme="amber"] {
+  --bg-app: #0c0a08;
+  --bg-surface: rgba(26, 21, 16, 0.82);
+  --bg-surface-solid: #1a1510;
+  --bg-elevated: rgba(40, 32, 24, 0.76);
+  --bg-nav: rgba(12, 10, 8, 0.84);
+  --bg-glow-1: rgba(245, 158, 11, 0.15);
+  --bg-glow-2: rgba(234, 88, 12, 0.08);
+  --border-subtle: rgba(255, 244, 224, 0.09);
+  --card-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.55);
+  --text-primary: #fefce8;
+  --text-muted: #a8a29e;
+  --accent: #f59e0b;
+  --accent-hover: #d97706;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+  --accent-text: #fcd34d;
+  --accent-glow: rgba(245, 158, 11, 0.35);
+}
+
+/* ================= LIGHT THEMES ================= */
+
+/* 6. Warm Ivory (Light) */
 [data-theme="light"] {
   --bg-app: #f6f6f9;
-  --bg-surface: rgba(255, 255, 255, 0.9);
+  --bg-surface: rgba(255, 255, 255, 0.92);
   --bg-surface-solid: #ffffff;
-  --bg-elevated: #eeeef4;
-  --bg-nav: rgba(246, 246, 249, 0.85);
-  --bg-glow-1: rgba(225, 29, 72, 0.08);
+  --bg-elevated: #ececf3;
+  --bg-nav: rgba(246, 246, 249, 0.88);
+  --bg-glow-1: rgba(225, 29, 72, 0.09);
   --bg-glow-2: rgba(99, 102, 241, 0.06);
   --border-subtle: rgba(15, 23, 42, 0.08);
+  --card-shadow: 0 14px 36px -14px rgba(15, 23, 42, 0.12);
   --text-primary: #18181b;
   --text-muted: #52525b;
   --accent: #e11d48;
   --accent-hover: #be123c;
   --accent-soft: rgba(225, 29, 72, 0.1);
   --accent-text: #be123c;
-  --accent-glow: rgba(225, 29, 72, 0.24);
+  --accent-glow: rgba(225, 29, 72, 0.25);
+}
+
+/* 7. Sky Mist (Light) */
+[data-theme="sky-light"] {
+  --bg-app: #f1f6fc;
+  --bg-surface: rgba(255, 255, 255, 0.92);
+  --bg-surface-solid: #ffffff;
+  --bg-elevated: #e5eef8;
+  --bg-nav: rgba(241, 246, 252, 0.88);
+  --bg-glow-1: rgba(37, 99, 235, 0.1);
+  --bg-glow-2: rgba(14, 165, 233, 0.08);
+  --border-subtle: rgba(30, 58, 138, 0.1);
+  --card-shadow: 0 14px 36px -14px rgba(30, 58, 138, 0.12);
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.11);
+  --accent-text: #1d4ed8;
+  --accent-glow: rgba(37, 99, 235, 0.25);
+}
+
+/* 8. Sage Paper (Light) */
+[data-theme="sage-light"] {
+  --bg-app: #f2f8f5;
+  --bg-surface: rgba(255, 255, 255, 0.92);
+  --bg-surface-solid: #ffffff;
+  --bg-elevated: #e3efe9;
+  --bg-nav: rgba(242, 248, 245, 0.88);
+  --bg-glow-1: rgba(5, 150, 105, 0.1);
+  --bg-glow-2: rgba(20, 184, 166, 0.07);
+  --border-subtle: rgba(6, 78, 59, 0.1);
+  --card-shadow: 0 14px 36px -14px rgba(6, 78, 59, 0.12);
+  --text-primary: #06281e;
+  --text-muted: #4b635b;
+  --accent: #059669;
+  --accent-hover: #047857;
+  --accent-soft: rgba(5, 150, 105, 0.11);
+  --accent-text: #047857;
+  --accent-glow: rgba(5, 150, 105, 0.24);
+}
+
+/* 9. Lavender Silk (Light) */
+[data-theme="lavender-light"] {
+  --bg-app: #f6f4fb;
+  --bg-surface: rgba(255, 255, 255, 0.92);
+  --bg-surface-solid: #ffffff;
+  --bg-elevated: #ebe6f6;
+  --bg-nav: rgba(246, 244, 251, 0.88);
+  --bg-glow-1: rgba(124, 58, 237, 0.1);
+  --bg-glow-2: rgba(217, 70, 239, 0.06);
+  --border-subtle: rgba(76, 29, 149, 0.1);
+  --card-shadow: 0 14px 36px -14px rgba(76, 29, 149, 0.12);
+  --text-primary: #1e1633;
+  --text-muted: #5b5370;
+  --accent: #7c3aed;
+  --accent-hover: #6d28d9;
+  --accent-soft: rgba(124, 58, 237, 0.11);
+  --accent-text: #6d28d9;
+  --accent-glow: rgba(124, 58, 237, 0.24);
 }
 
 body {
@@ -102,7 +210,7 @@ a {
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--border-subtle);
-  box-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--card-shadow);
 }
 
 /* Subtle custom scrollbar */

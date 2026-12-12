@@ -134,6 +134,11 @@ export function TvEpisodeSelector({
             ? activeEpisodeObj.name
             : `Season ${selectedSeason}, Episode ${selectedEpisode}`
         }
+        shareTitle={showName}
+        shareSubtitle={`S${selectedSeason} E${selectedEpisode}${
+          activeEpisodeObj?.name ? ` · ${activeEpisodeObj.name}` : ""
+        }`}
+        sharePath={`/tv/${tvId}?s=${selectedSeason}&e=${selectedEpisode}`}
       />
 
       {/* Quick Episode Navigation + Season Selector */}
