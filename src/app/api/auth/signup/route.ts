@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { connectToDatabase, isMongoConfigured } from "@/lib/mongodb";
+import {
+  connectToDatabase,
+  getDatabaseErrorMessage,
+  isMongoConfigured,
+} from "@/lib/mongodb";
 import { setAuthCookie, signAuthToken } from "@/lib/auth";
 import { User } from "@/models/User";
 
-const AVATAR_COLORS = ["#f43f5e", "#0ea5e9", "#10b981", "#8b5cf6", "#f59e0b"];
+const AVATAR_COLORS = ["#f43f5e", "#3b82f6", "#10b981", "#8b5cf6", "#f59e0b"];
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,7 +16,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "MongoDB Atlas is not configured yet. Add MONGODB_URI to .env first.",
+            "MongoDB Atlas is not configured yet. Add MONGODB_URI to .env or Vercel Environment Variables.",
         },
         { status: 503 }
       );
@@ -48,7 +52,7 @@ export async function POST(request: NextRequest) {
 
     await connectToDatabase();
 
-    const existingUser = await User.findOne({ email }).lean();
+    const existingUser = await User.findOne({ email }).select("_id").lean();
     if (existingUser) {
       return NextResponse.json(
         { error: "An account with this email already exists." },
@@ -84,9 +88,10 @@ export async function POST(request: NextRequest) {
     );
   } catch (error) {
     console.error("POST /api/auth/signup error:", error);
-    return NextResponse.json(
-      { error: "Unable to create account. Please try again." },
-      { status: 500 }
+    const { message, status } = getDatabaseErrorMessage(
+      error,
+      "Unable to create account. Please try again."
     );
+    return NextResponse.json({ error: message }, { status });
   }
 }

@@ -39,7 +39,6 @@ export default function LoginPage() {
       setUser(data.user);
       triggerNavigationLoader();
       router.push("/");
-      router.refresh();
     } catch {
       setError("Network error while signing in.");
     } finally {

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { connectToDatabase, isMongoConfigured } from "@/lib/mongodb";
+import {
+  connectToDatabase,
+  getDatabaseErrorMessage,
+  isMongoConfigured,
+} from "@/lib/mongodb";
 import { setAuthCookie, signAuthToken } from "@/lib/auth";
 import { User } from "@/models/User";
 
@@ -10,7 +14,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "MongoDB Atlas is not configured yet. Add MONGODB_URI to .env first.",
+            "MongoDB Atlas is not configured yet. Add MONGODB_URI to .env or Vercel Environment Variables.",
         },
         { status: 503 }
       );
@@ -31,7 +35,10 @@ export async function POST(request: NextRequest) {
 
     await connectToDatabase();
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email })
+      .select("name email passwordHash avatarColor createdAt")
+      .lean();
+
     if (!user) {
       return NextResponse.json(
         { error: "Invalid email or password." },
@@ -56,14 +63,15 @@ export async function POST(request: NextRequest) {
         name: user.name,
         email: user.email,
         avatarColor: user.avatarColor,
-        createdAt: user.createdAt.toISOString(),
+        createdAt: user.createdAt ? new Date(user.createdAt).toISOString() : "",
       },
     });
   } catch (error) {
     console.error("POST /api/auth/login error:", error);
-    return NextResponse.json(
-      { error: "Unable to sign in. Please try again." },
-      { status: 500 }
+    const { message, status } = getDatabaseErrorMessage(
+      error,
+      "Unable to sign in. Please try again."
     );
+    return NextResponse.json({ error: message }, { status });
   }
 }

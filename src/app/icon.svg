@@ -1,31 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <defs>
-    <linearGradient id="nfBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#181824" />
-      <stop offset="100%" stop-color="#09090f" />
-    </linearGradient>
-    <linearGradient id="nfAccent" x1="12" y1="10" x2="54" y2="54" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#fb7185" />
-      <stop offset="50%" stop-color="#f43f5e" />
-      <stop offset="100%" stop-color="#e11d48" />
-    </linearGradient>
-    <linearGradient id="nfRibbon" x1="18" y1="14" x2="46" y2="50" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="100%" stop-color="#fecdd3" />
-    </linearGradient>
-  </defs>
-
-  <!-- Rounded Cinema Badge -->
-  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#nfBg)" stroke="url(#nfAccent)" stroke-width="3" />
-
-  <!-- Stylized N Ribbon + Play Arrow -->
-  <path
-    d="M17 48V16H24.5L38.5 37.5V16H46V48H38.5L24.5 26.5V48H17Z"
-    fill="url(#nfAccent)"
+  <rect
+    x="2"
+    y="2"
+    width="60"
+    height="60"
+    rx="16"
+    fill="#101018"
+    stroke="rgba(255,255,255,0.12)"
+    stroke-width="2"
   />
-  <!-- Center Play Triangle Accent -->
-  <path
-    d="M28 24.5L40 32L28 39.5V24.5Z"
-    fill="url(#nfRibbon)"
-  />
+  <path d="M15 16H24L32 30V49H28V35L15 16Z" fill="#ffffff" />
+  <path d="M49 16H40L32 30V49H36V35L49 16Z" fill="#f43f5e" />
 </svg>

@@ -40,7 +40,6 @@ export default function SignupPage() {
       setUser(data.user);
       triggerNavigationLoader();
       router.push("/");
-      router.refresh();
     } catch {
       setError("Network error while creating account.");
     } finally {
