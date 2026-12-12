@@ -1,20 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Check,
   ChevronRight,
   Compass,
   Film,
   Heart,
+  History,
+  LogIn,
+  LogOut,
   Menu,
   Palette,
   Search,
   Tv,
+  UserPlus,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/components/AuthProvider";
 import { NextFlixLogo } from "@/components/NextFlixLogo";
 import { triggerNavigationLoader } from "@/components/NavigationProgress";
 import { SearchModal } from "@/components/SearchModal";
@@ -41,7 +46,10 @@ export function Navbar({
   onExternalSearchOpenChange,
 }: NavbarProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const { theme, setTheme } = useTheme();
+  const { user, loading: authLoading, logout } = useAuth();
+
   const [internalOpen, setInternalOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -136,6 +144,14 @@ export function Navbar({
     router.push(type === "all" ? "/" : `/?type=${type}`);
   }
 
+  async function handleLogout() {
+    setMobileMenuOpen(false);
+    await logout();
+    triggerNavigationLoader();
+    router.push("/");
+    router.refresh();
+  }
+
   const navItems: Array<{
     id: "all" | "movie" | "tv";
     label: string;
@@ -162,6 +178,8 @@ export function Navbar({
     },
   ];
 
+  const isHomeRoute = pathname === "/";
+
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-nav)] backdrop-blur-xl">
@@ -184,7 +202,7 @@ export function Navbar({
               type="button"
               onClick={() => handleTypeNav("all")}
               className={`cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
-                activeType === "all" || !activeType
+                isHomeRoute && (activeType === "all" || !activeType)
                   ? "bg-[var(--accent)] text-white shadow-sm"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               }`}
@@ -215,10 +233,21 @@ export function Navbar({
               <Tv className="h-3.5 w-3.5" />
               Series
             </button>
+            <Link
+              href="/history"
+              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
+                pathname === "/history"
+                  ? "bg-[var(--accent)] text-white shadow-sm"
+                  : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <History className="h-3.5 w-3.5" />
+              History
+            </Link>
           </nav>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             {/* Desktop Theme Picker */}
             <div className="relative hidden md:block" ref={themeMenuRef}>
               <button
@@ -276,7 +305,7 @@ export function Navbar({
                 type="button"
                 onClick={() => setSearchOpenRef.current(true)}
                 aria-label="Open search modal"
-                className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-sm text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] md:min-h-[38px] md:w-64"
+                className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-sm text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] md:min-h-[38px] md:w-52 lg:w-60"
               >
                 <span className="flex items-center gap-2 truncate">
                   <Search className="h-4 w-4 shrink-0 text-[var(--accent)]" />
@@ -284,13 +313,45 @@ export function Navbar({
                     Search
                   </span>
                   <span className="hidden truncate md:inline">
-                    Search movies & series...
+                    Search titles...
                   </span>
                 </span>
-                <kbd className="hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)] md:inline-block">
+                <kbd className="hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)] lg:inline-block">
                   Ctrl K
                 </kbd>
               </button>
+            )}
+
+            {/* Desktop Auth / Profile Button */}
+            {!authLoading && (
+              <div className="hidden items-center gap-2 md:flex">
+                {user ? (
+                  <Link
+                    href="/profile"
+                    className={`flex items-center gap-2 rounded-full border px-2.5 py-1.5 text-xs font-semibold transition ${
+                      pathname === "/profile"
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent)]"
+                    }`}
+                  >
+                    <span
+                      className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-white"
+                      style={{ backgroundColor: user.avatarColor }}
+                    >
+                      {user.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span className="max-w-[90px] truncate">{user.name}</span>
+                  </Link>
+                ) : (
+                  <Link
+                    href="/login"
+                    className="flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-white transition hover:bg-[var(--accent-hover)]"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    Sign In
+                  </Link>
+                )}
+              </div>
             )}
 
             {/* Mobile Side Menu Button */}
@@ -327,7 +388,7 @@ export function Navbar({
           }`}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="overflow-y-auto">
+          <div className="overflow-y-auto pr-0.5">
             {/* Side Modal Header */}
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
               <NextFlixLogo />
@@ -342,7 +403,7 @@ export function Navbar({
             </div>
 
             {/* Clean Navigation Section */}
-            <div className="mt-6 space-y-2">
+            <div className="mt-5 space-y-2">
               <p className="px-1 text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
                 Browse
               </p>
@@ -351,16 +412,17 @@ export function Navbar({
                 {navItems.map((item) => {
                   const Icon = item.icon;
                   const isActive =
-                    item.id === "all"
+                    isHomeRoute &&
+                    (item.id === "all"
                       ? activeType === "all" || !activeType
-                      : activeType === item.id;
+                      : activeType === item.id);
 
                   return (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => handleTypeNav(item.id)}
-                      className={`group flex min-h-[56px] w-full cursor-pointer items-center justify-between rounded-2xl border px-3.5 py-2.5 text-left transition-all duration-200 active:scale-[0.98] ${
+                      className={`group flex min-h-[54px] w-full cursor-pointer items-center justify-between rounded-2xl border px-3.5 py-2.5 text-left transition-all duration-200 active:scale-[0.98] ${
                         isActive
                           ? "border-[var(--accent)]/40 bg-[var(--accent-soft)]"
                           : "border-transparent bg-transparent hover:border-[var(--border-subtle)] hover:bg-[var(--bg-surface)]"
@@ -399,8 +461,108 @@ export function Navbar({
               </div>
             </div>
 
+            {/* Account & History Section */}
+            <div className="mt-6 space-y-2 border-t border-[var(--border-subtle)] pt-5">
+              <p className="px-1 text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
+                Account
+              </p>
+
+              {user ? (
+                <div className="space-y-1.5">
+                  <Link
+                    href="/profile"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`flex min-h-[54px] items-center justify-between rounded-2xl border px-3.5 py-2.5 transition ${
+                      pathname === "/profile"
+                        ? "border-[var(--accent)]/40 bg-[var(--accent-soft)]"
+                        : "border-transparent hover:bg-[var(--bg-surface)]"
+                    }`}
+                  >
+                    <span className="flex items-center gap-3.5">
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-white"
+                        style={{ backgroundColor: user.avatarColor }}
+                      >
+                        {user.name.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-bold text-[var(--text-primary)]">
+                          {user.name}
+                        </span>
+                        <span className="block text-xs text-[var(--text-muted)]">
+                          View profile & settings
+                        </span>
+                      </span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+                  </Link>
+
+                  <Link
+                    href="/history"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`flex min-h-[54px] items-center justify-between rounded-2xl border px-3.5 py-2.5 transition ${
+                      pathname === "/history"
+                        ? "border-[var(--accent)]/40 bg-[var(--accent-soft)]"
+                        : "border-transparent hover:bg-[var(--bg-surface)]"
+                    }`}
+                  >
+                    <span className="flex items-center gap-3.5">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-[var(--accent)]">
+                        <History className="h-5 w-5" />
+                      </span>
+                      <span>
+                        <span className="block text-sm font-bold text-[var(--text-primary)]">
+                          Watch History
+                        </span>
+                        <span className="block text-xs text-[var(--text-muted)]">
+                          Resume where you left off
+                        </span>
+                      </span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="flex min-h-[48px] w-full cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-semibold text-rose-400 transition hover:bg-rose-500/10"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Sign Out
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-3 py-2.5 text-sm font-bold text-white transition active:scale-95"
+                  >
+                    <LogIn className="h-4 w-4" />
+                    Sign In
+                  </Link>
+                  <Link
+                    href="/signup"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition active:scale-95"
+                  >
+                    <UserPlus className="h-4 w-4 text-[var(--accent)]" />
+                    Sign Up
+                  </Link>
+                  <Link
+                    href="/history"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="col-span-2 flex min-h-[46px] items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 px-3 py-2 text-xs font-semibold text-[var(--text-muted)]"
+                  >
+                    <History className="h-4 w-4" />
+                    Watch History
+                  </Link>
+                </div>
+              )}
+            </div>
+
             {/* 2x2 Theme Grid */}
-            <div className="mt-7 space-y-3 border-t border-[var(--border-subtle)] pt-6">
+            <div className="mt-6 space-y-3 border-t border-[var(--border-subtle)] pt-5">
               <p className="flex items-center gap-2 px-1 text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
                 <Palette className="h-3.5 w-3.5 text-[var(--accent)]" />
                 Appearance
@@ -414,7 +576,7 @@ export function Navbar({
                       key={option.id}
                       type="button"
                       onClick={() => setTheme(option.id)}
-                      className={`flex min-h-[56px] cursor-pointer flex-col justify-between rounded-2xl border p-3 text-left transition-all duration-200 active:scale-95 ${
+                      className={`flex min-h-[54px] cursor-pointer flex-col justify-between rounded-2xl border p-3 text-left transition-all duration-200 active:scale-95 ${
                         isSelected
                           ? "border-[var(--accent)] bg-[var(--accent-soft)] shadow-sm"
                           : "border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 hover:bg-[var(--bg-surface)]"
@@ -440,7 +602,7 @@ export function Navbar({
           </div>
 
           {/* Drawer Footer */}
-          <div className="border-t border-[var(--border-subtle)] pt-4 text-center text-xs text-[var(--text-muted)]">
+          <div className="mt-4 border-t border-[var(--border-subtle)] pt-3 text-center text-xs text-[var(--text-muted)]">
             <span className="inline-flex items-center gap-1">
               Made with{" "}
               <Heart className="h-3.5 w-3.5 fill-[var(--accent)] text-[var(--accent)]" />{" "}

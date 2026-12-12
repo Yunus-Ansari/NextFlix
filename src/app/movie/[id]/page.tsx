@@ -5,6 +5,7 @@ import { ArrowLeft, Calendar, Clock, Star, Youtube } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { VidfastPlayer } from "@/components/VidfastPlayer";
 import { MediaExtras } from "@/components/MediaExtras";
+import { WatchHistoryTracker } from "@/components/WatchHistoryTracker";
 import { getMovieEmbedUrl, getTmdbImageUrl } from "@/lib/media";
 import { getMovieDetails } from "@/lib/tmdb";
 
@@ -38,6 +39,14 @@ export default async function MoviePage({ params }: MoviePageProps) {
   return (
     <div className="min-h-screen bg-[var(--bg-app)]">
       <Navbar activeType="movie" />
+
+      <WatchHistoryTracker
+        tmdbId={movie.id}
+        mediaType="movie"
+        title={movie.title}
+        posterPath={movie.poster_path}
+        backdropPath={movie.backdrop_path}
+      />
 
       {/* Subtle Backdrop Banner Behind Top Content */}
       {backdropUrl && (

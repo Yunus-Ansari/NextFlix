@@ -87,6 +87,8 @@ export default async function TvPage({ params, searchParams }: TvPageProps) {
         <TvEpisodeSelector
           tvId={show.id}
           showName={show.name}
+          posterPath={show.poster_path}
+          backdropPath={show.backdrop_path}
           seasons={show.seasons}
           initialSeason={initialSeason}
           initialEpisode={initialEpisode}

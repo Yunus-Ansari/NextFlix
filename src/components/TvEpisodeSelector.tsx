@@ -13,11 +13,14 @@ import {
 } from "lucide-react";
 import { getTmdbImageUrl, getTvEmbedUrl } from "@/lib/media";
 import { VidfastPlayer } from "@/components/VidfastPlayer";
+import { WatchHistoryTracker } from "@/components/WatchHistoryTracker";
 import type { SeasonDetails, SeasonSummary } from "@/types/tmdb";
 
 interface TvEpisodeSelectorProps {
   tvId: number;
   showName: string;
+  posterPath: string | null;
+  backdropPath: string | null;
   seasons: SeasonSummary[];
   initialSeason: number;
   initialEpisode: number;
@@ -27,6 +30,8 @@ interface TvEpisodeSelectorProps {
 export function TvEpisodeSelector({
   tvId,
   showName,
+  posterPath,
+  backdropPath,
   seasons,
   initialSeason,
   initialEpisode,
@@ -108,6 +113,18 @@ export function TvEpisodeSelector({
 
   return (
     <div className="space-y-6">
+      {/* Automatically records current season/episode for signed-in users */}
+      <WatchHistoryTracker
+        tmdbId={tvId}
+        mediaType="tv"
+        title={showName}
+        posterPath={posterPath}
+        backdropPath={backdropPath}
+        season={selectedSeason}
+        episode={selectedEpisode}
+        episodeTitle={activeEpisodeObj?.name}
+      />
+
       {/* Embedded Vidfast Player */}
       <VidfastPlayer
         embedUrl={embedUrl}
