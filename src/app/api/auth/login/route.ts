@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "MongoDB Atlas is not configured yet. Add MONGODB_URI to .env.local first.",
+            "MongoDB Atlas is not configured yet. Add MONGODB_URI to .env first.",
         },
         { status: 503 }
       );

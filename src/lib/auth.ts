@@ -20,7 +20,7 @@ export interface AuthUser {
 function getJwtSecretKey(): Uint8Array {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
-    throw new Error("JWT_SECRET is missing in .env.local");
+    throw new Error("JWT_SECRET is missing in .env");
   }
   return new TextEncoder().encode(secret);
 }

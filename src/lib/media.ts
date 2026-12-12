@@ -1,5 +1,5 @@
 // Client-safe helpers for building Vidfast embed URLs and TMDB image URLs.
-// You can edit VIDFAST_BASE_URL in .env.local if the domain ever changes.
+// You can edit VIDFAST_BASE_URL in .env if the domain ever changes.
 
 const VIDFAST_BASE_URL =
   process.env.NEXT_PUBLIC_VIDFAST_BASE_URL || "https://vidfast.vc";

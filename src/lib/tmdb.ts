@@ -18,7 +18,7 @@ function getTmdbAuthHeaders(): HeadersInit {
   const token = process.env.TMDB_READ_ACCESS_TOKEN;
   if (!token) {
     throw new Error(
-      "TMDB_READ_ACCESS_TOKEN is missing in .env.local. Please add your TMDB API Read Access Token."
+      "TMDB_READ_ACCESS_TOKEN is missing in .env. Please add your TMDB API Read Access Token."
     );
   }
   return {

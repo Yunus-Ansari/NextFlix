@@ -28,7 +28,7 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
 
   if (!uri) {
     throw new Error(
-      "MONGODB_URI is not set in .env.local. Paste your MongoDB Atlas connection string to enable accounts, history, and profile."
+      "MONGODB_URI is not set in .env. Paste your MongoDB Atlas connection string to enable accounts, history, and profile."
     );
   }
 
