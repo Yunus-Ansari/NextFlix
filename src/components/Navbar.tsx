@@ -262,7 +262,7 @@ export function Navbar({
               </button>
 
               {themeMenuOpen && (
-                <div className="absolute right-0 mt-2 w-48 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 shadow-2xl">
+                <div className="absolute right-0 mt-2 w-48 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] p-1.5 shadow-2xl">
                   <p className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                     App Theme
                   </p>
@@ -345,7 +345,7 @@ export function Navbar({
                 ) : (
                   <Link
                     href="/login"
-                    className="flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-white transition hover:bg-[var(--accent-hover)]"
+                    className="flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-white shadow-[0_6px_20px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)]"
                   >
                     <LogIn className="h-3.5 w-3.5" />
                     Sign In

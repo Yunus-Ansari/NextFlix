@@ -17,7 +17,7 @@ export function MediaCard({ item }: MediaCardProps) {
   return (
     <Link
       href={href}
-      className="group relative flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] transition duration-300 hover:-translate-y-1 hover:border-[var(--accent)] hover:shadow-xl"
+      className="nf-glass group relative flex flex-col overflow-hidden rounded-3xl transition duration-300 hover:-translate-y-1.5 hover:border-[var(--accent)]/60 hover:shadow-[0_18px_38px_-12px_var(--accent-glow)]"
     >
       {/* Poster Container */}
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-zinc-800">

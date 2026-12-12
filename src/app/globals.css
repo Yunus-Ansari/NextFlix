@@ -1,72 +1,92 @@
 @import "tailwindcss";
 
-/* Default Theme: Midnight Rose */
+/* Default Theme: Crimson Cinema */
 :root,
 [data-theme="rose"] {
-  --bg-app: #09090f;
-  --bg-surface: #13131d;
-  --bg-elevated: #1b1b28;
-  --bg-nav: rgba(9, 9, 15, 0.88);
-  --border-subtle: rgba(255, 255, 255, 0.1);
-  --text-primary: #f4f4f6;
-  --text-muted: #a1a1aa;
+  --bg-app: #0a0a0f;
+  --bg-surface: rgba(22, 22, 32, 0.78);
+  --bg-surface-solid: #161620;
+  --bg-elevated: rgba(33, 33, 47, 0.72);
+  --bg-nav: rgba(10, 10, 15, 0.78);
+  --bg-glow-1: rgba(244, 63, 94, 0.14);
+  --bg-glow-2: rgba(168, 85, 247, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --text-primary: #f5f5f7;
+  --text-muted: #9ca3af;
   --accent: #f43f5e;
   --accent-hover: #e11d48;
-  --accent-soft: rgba(244, 63, 94, 0.16);
+  --accent-soft: rgba(244, 63, 94, 0.14);
   --accent-text: #fda4af;
+  --accent-glow: rgba(244, 63, 94, 0.35);
 }
 
-/* Theme 2: Ocean Blue */
+/* Theme 2: Deep Indigo (refined calm blue-indigo instead of harsh cyan) */
 [data-theme="ocean"] {
-  --bg-app: #060b16;
-  --bg-surface: #0e172a;
-  --bg-elevated: #16223b;
-  --bg-nav: rgba(6, 11, 22, 0.88);
-  --border-subtle: rgba(148, 163, 184, 0.18);
+  --bg-app: #070b14;
+  --bg-surface: rgba(17, 25, 45, 0.78);
+  --bg-surface-solid: #11192d;
+  --bg-elevated: rgba(27, 38, 66, 0.72);
+  --bg-nav: rgba(7, 11, 20, 0.78);
+  --bg-glow-1: rgba(59, 130, 246, 0.16);
+  --bg-glow-2: rgba(99, 102, 241, 0.1);
+  --border-subtle: rgba(255, 255, 255, 0.08);
   --text-primary: #f1f5f9;
   --text-muted: #94a3b8;
-  --accent: #0ea5e9;
-  --accent-hover: #0284c7;
-  --accent-soft: rgba(14, 165, 233, 0.18);
-  --accent-text: #7dd3fc;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-text: #93c5fd;
+  --accent-glow: rgba(59, 130, 246, 0.35);
 }
 
-/* Theme 3: OLED Emerald (Pure Black) */
+/* Theme 3: Emerald Noir */
 [data-theme="emerald"] {
-  --bg-app: #000000;
-  --bg-surface: #0a0f0d;
-  --bg-elevated: #121c18;
-  --bg-nav: rgba(0, 0, 0, 0.9);
-  --border-subtle: rgba(255, 255, 255, 0.12);
+  --bg-app: #050908;
+  --bg-surface: rgba(13, 24, 20, 0.8);
+  --bg-surface-solid: #0d1814;
+  --bg-elevated: rgba(21, 37, 31, 0.74);
+  --bg-nav: rgba(5, 9, 8, 0.82);
+  --bg-glow-1: rgba(16, 185, 129, 0.15);
+  --bg-glow-2: rgba(20, 184, 166, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.08);
   --text-primary: #ecfdf5;
   --text-muted: #9ca3af;
   --accent: #10b981;
   --accent-hover: #059669;
-  --accent-soft: rgba(16, 185, 129, 0.18);
+  --accent-soft: rgba(16, 185, 129, 0.15);
   --accent-text: #6ee7b7;
+  --accent-glow: rgba(16, 185, 129, 0.35);
 }
 
-/* Theme 4: Daylight (Light Theme) */
+/* Theme 4: Warm Ivory (Light Theme) */
 [data-theme="light"] {
-  --bg-app: #f4f4f8;
-  --bg-surface: #ffffff;
-  --bg-elevated: #e9e9f0;
-  --bg-nav: rgba(255, 255, 255, 0.9);
-  --border-subtle: rgba(15, 23, 42, 0.12);
-  --text-primary: #111827;
-  --text-muted: #4b5563;
+  --bg-app: #f6f6f9;
+  --bg-surface: rgba(255, 255, 255, 0.9);
+  --bg-surface-solid: #ffffff;
+  --bg-elevated: #eeeef4;
+  --bg-nav: rgba(246, 246, 249, 0.85);
+  --bg-glow-1: rgba(225, 29, 72, 0.08);
+  --bg-glow-2: rgba(99, 102, 241, 0.06);
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --text-primary: #18181b;
+  --text-muted: #52525b;
   --accent: #e11d48;
   --accent-hover: #be123c;
-  --accent-soft: rgba(225, 29, 72, 0.12);
+  --accent-soft: rgba(225, 29, 72, 0.1);
   --accent-text: #be123c;
+  --accent-glow: rgba(225, 29, 72, 0.24);
 }
 
 body {
   background-color: var(--bg-app);
+  background-image:
+    radial-gradient(ellipse 75% 45% at 15% -5%, var(--bg-glow-1), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 85% 5%, var(--bg-glow-2), transparent 70%);
+  background-attachment: fixed;
   color: var(--text-primary);
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   overflow-x: hidden;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 /* Improve touch responsiveness on mobile devices */
@@ -74,6 +94,15 @@ button,
 select,
 a {
   touch-action: manipulation;
+}
+
+/* Smooth glass card utility */
+.nf-glass {
+  background-color: var(--bg-surface);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.45);
 }
 
 /* Subtle custom scrollbar */

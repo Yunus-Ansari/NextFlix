@@ -205,7 +205,7 @@ export function SearchModal({
       aria-label="Search movies and TV series"
     >
       <div
-        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl"
+        className="w-full max-w-2xl overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Search Input Header */}

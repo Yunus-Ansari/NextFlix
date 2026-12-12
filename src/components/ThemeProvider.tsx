@@ -12,10 +12,10 @@ export interface ThemeOption {
 }
 
 export const THEME_OPTIONS: ThemeOption[] = [
-  { id: "rose", label: "Midnight Rose", swatch: "#f43f5e", mode: "dark" },
-  { id: "ocean", label: "Ocean Blue", swatch: "#0ea5e9", mode: "dark" },
-  { id: "emerald", label: "OLED Emerald", swatch: "#10b981", mode: "dark" },
-  { id: "light", label: "Daylight", swatch: "#e11d48", mode: "light" },
+  { id: "rose", label: "Crimson Cinema", swatch: "#f43f5e", mode: "dark" },
+  { id: "ocean", label: "Deep Indigo", swatch: "#3b82f6", mode: "dark" },
+  { id: "emerald", label: "Emerald Noir", swatch: "#10b981", mode: "dark" },
+  { id: "light", label: "Warm Ivory", swatch: "#e11d48", mode: "light" },
 ];
 
 export const THEME_STORAGE_KEY = "nextflix_theme";

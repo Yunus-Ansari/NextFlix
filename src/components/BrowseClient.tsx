@@ -305,7 +305,7 @@ export function BrowseClient({
                         ? `/tv/${heroItem.id}`
                         : `/movie/${heroItem.id}`
                     }
-                    className="flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-white shadow-lg transition hover:bg-[var(--accent-hover)] sm:min-h-[46px] sm:px-5 sm:py-3 sm:text-sm"
+                    className="flex min-h-[42px] items-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-white shadow-[0_10px_28px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] sm:min-h-[46px] sm:px-5 sm:py-3 sm:text-sm"
                   >
                     <Play className="h-4 w-4 fill-white" />
                     Watch Now
@@ -316,7 +316,7 @@ export function BrowseClient({
                         ? `/tv/${heroItem.id}`
                         : `/movie/${heroItem.id}`
                     }
-                    className="flex min-h-[42px] items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/20 sm:min-h-[46px] sm:px-5 sm:py-3 sm:text-sm"
+                    className="flex min-h-[42px] items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/20 sm:min-h-[46px] sm:px-5 sm:py-3 sm:text-sm"
                   >
                     <Info className="h-4 w-4" />
                     Details
@@ -328,13 +328,13 @@ export function BrowseClient({
         )}
 
         {/* Search Trigger + Filter Control Panel */}
-        <section className="mb-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
+        <section className="nf-glass mb-8 rounded-[26px] p-4 sm:p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             {/* Clicking this opens the YouTube/Google-style Search Modal */}
             <button
               type="button"
               onClick={() => setSearchModalOpen(true)}
-              className="flex min-h-[48px] flex-1 cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-left text-sm text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+              className="flex min-h-[48px] flex-1 cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-left text-sm text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
             >
               <span className="flex items-center gap-2.5 truncate">
                 <Search className="h-4 w-4 shrink-0 text-[var(--accent)]" />
@@ -350,15 +350,15 @@ export function BrowseClient({
             </button>
 
             {/* Type Toggle Buttons */}
-            <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1">
+            <div className="flex items-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5">
               {(["all", "movie", "tv"] as const).map((mediaOption) => (
                 <button
                   key={mediaOption}
                   type="button"
                   onClick={() => handleSelectType(mediaOption)}
-                  className={`min-h-[44px] flex-1 cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold transition sm:flex-initial ${
+                  className={`min-h-[44px] flex-1 cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold transition sm:flex-initial ${
                     type === mediaOption
-                      ? "bg-[var(--accent)] text-white"
+                      ? "bg-[var(--accent)] text-white shadow-[0_6px_18px_-6px_var(--accent-glow)]"
                       : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   }`}
                 >
@@ -384,7 +384,7 @@ export function BrowseClient({
               value={genre}
               onChange={(e) => setGenre(e.target.value)}
               aria-label="Filter by genre"
-              className="min-h-[44px] w-full cursor-pointer rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] sm:w-auto"
+              className="min-h-[44px] w-full cursor-pointer rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] sm:w-auto"
             >
               <option value="">All Genres</option>
               {availableGenres.map((g) => (
@@ -400,7 +400,7 @@ export function BrowseClient({
               onChange={(e) => setSortBy(e.target.value)}
               disabled={Boolean(appliedQuery)}
               aria-label="Sort results"
-              className="min-h-[44px] w-full cursor-pointer rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+              className="min-h-[44px] w-full cursor-pointer rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               <option value="popularity.desc">Most Popular</option>
               <option value="vote_average.desc">Top Rated</option>
@@ -412,7 +412,7 @@ export function BrowseClient({
               value={year}
               onChange={(e) => setYear(e.target.value)}
               aria-label="Filter by release year"
-              className="min-h-[44px] w-full cursor-pointer rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] sm:w-auto"
+              className="min-h-[44px] w-full cursor-pointer rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] sm:w-auto"
             >
               <option value="">Any Year</option>
               {yearOptions.map((yr) => (
@@ -427,7 +427,7 @@ export function BrowseClient({
               value={minRating}
               onChange={(e) => setMinRating(e.target.value)}
               aria-label="Filter by minimum rating"
-              className="min-h-[44px] w-full cursor-pointer rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] sm:w-auto"
+              className="min-h-[44px] w-full cursor-pointer rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] sm:w-auto"
             >
               <option value="">Any Rating</option>
               <option value="6">6.0+ Stars</option>
@@ -439,7 +439,7 @@ export function BrowseClient({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="col-span-2 flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-text)] transition hover:opacity-90 sm:col-span-1 sm:ml-auto"
+                className="col-span-2 flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-text)] transition hover:opacity-90 sm:col-span-1 sm:ml-auto"
               >
                 <X className="h-4 w-4" />
                 Reset
