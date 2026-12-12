@@ -1,0 +1,49 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { Footer } from "@/components/Footer";
+import { NavigationProgress } from "@/components/NavigationProgress";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "NextFlix — Stream Movies & Series",
+  description:
+    "Browse, search, filter, and watch movies and TV series powered by TMDB and Vidfast.",
+};
+
+// Prevents a flash of the wrong theme before React hydrates
+const THEME_INIT_SCRIPT = `
+(function() {
+  try {
+    var t = localStorage.getItem('nextflix_theme');
+    if (t === 'rose' || t === 'ocean' || t === 'emerald' || t === 'light') {
+      document.documentElement.setAttribute('data-theme', t);
+      if (t === 'light') document.documentElement.classList.remove('dark');
+      else document.documentElement.classList.add('dark');
+    }
+  } catch (e) {}
+})();
+`;
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en" className="dark" data-theme="rose" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="flex min-h-screen flex-col bg-[var(--bg-app)] font-sans text-[var(--text-primary)] antialiased">
+        <ThemeProvider>
+          <Suspense fallback={null}>
+            <NavigationProgress />
+          </Suspense>
+          <div className="flex-1">{children}</div>
+          <Footer />
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

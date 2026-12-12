@@ -1,0 +1,412 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import {
+  ArrowUpRight,
+  Clock,
+  Film,
+  Loader2,
+  Search,
+  Star,
+  Tv,
+  X,
+} from "lucide-react";
+import { getMediaDisplayInfo, getTmdbImageUrl } from "@/lib/media";
+import { triggerNavigationLoader } from "@/components/NavigationProgress";
+import type { MediaItem } from "@/types/tmdb";
+
+interface SearchModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  /** Optional callback to also show full search results on the browse grid if requested */
+  onApplyToPage?: (query: string, type: "all" | "movie" | "tv") => void;
+}
+
+const RECENT_STORAGE_KEY = "nextflix_recent_searches";
+
+export function SearchModal({
+  isOpen,
+  onClose,
+  onApplyToPage,
+}: SearchModalProps) {
+  const router = useRouter();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const [query, setQuery] = useState("");
+  const [type, setType] = useState<"all" | "movie" | "tv">("all");
+  const [results, setResults] = useState<MediaItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = window.localStorage.getItem(RECENT_STORAGE_KEY);
+      return saved ? (JSON.parse(saved) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Focus input and lock background scroll while modal is open
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusTimer = setTimeout(() => {
+      inputRef.current?.focus();
+    }, 10);
+
+    return () => {
+      clearTimeout(focusTimer);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
+  // Fetch instant search suggestions from TMDB via our proxy API
+  useEffect(() => {
+    if (!isOpen) return;
+    const trimmed = query.trim();
+    if (!trimmed) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const params = new URLSearchParams({
+          query: trimmed,
+          type,
+          page: "1",
+        });
+        const res = await fetch(`/api/tmdb/discover?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (res.ok) {
+          setResults((data.results || []).slice(0, 10));
+          setActiveIndex(-1);
+        }
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          console.error("Search modal error:", err);
+        }
+      } finally {
+        setLoading(false);
+      }
+    }, 250);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, type, isOpen]);
+
+  function handleQueryChange(nextValue: string) {
+    setQuery(nextValue);
+    if (!nextValue.trim()) {
+      setResults([]);
+      setLoading(false);
+      setActiveIndex(-1);
+    }
+  }
+
+  function saveRecentQuery(term: string) {
+    const clean = term.trim();
+    if (!clean) return;
+    const updated = [
+      clean,
+      ...recentSearches.filter(
+        (item) => item.toLowerCase() !== clean.toLowerCase()
+      ),
+    ].slice(0, 6);
+    setRecentSearches(updated);
+    try {
+      window.localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function removeRecentQuery(term: string) {
+    const updated = recentSearches.filter((item) => item !== term);
+    setRecentSearches(updated);
+    try {
+      window.localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function openMediaItem(item: MediaItem) {
+    const { title, type: itemType } = getMediaDisplayInfo(item);
+    saveRecentQuery(query.trim() || title);
+    triggerNavigationLoader();
+    onClose();
+    router.push(itemType === "tv" ? `/tv/${item.id}` : `/movie/${item.id}`);
+  }
+
+  function handleViewAllResults() {
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    saveRecentQuery(trimmed);
+    onClose();
+    if (onApplyToPage) {
+      onApplyToPage(trimmed, type);
+    } else {
+      triggerNavigationLoader();
+      router.push(
+        `/?query=${encodeURIComponent(trimmed)}${type !== "all" ? `&type=${type}` : ""}`
+      );
+    }
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Escape") {
+      onClose();
+      return;
+    }
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (results.length > 0) {
+        setActiveIndex((prev) => (prev + 1) % results.length);
+      }
+      return;
+    }
+
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (results.length > 0) {
+        setActiveIndex((prev) => (prev <= 0 ? results.length - 1 : prev - 1));
+      }
+      return;
+    }
+
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (activeIndex >= 0 && results[activeIndex]) {
+        openMediaItem(results[activeIndex]);
+      } else if (results.length > 0) {
+        handleViewAllResults();
+      }
+    }
+  }
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 px-3 pt-12 backdrop-blur-sm sm:px-4 sm:pt-20"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Search movies and TV series"
+    >
+      <div
+        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Modal Search Input Header */}
+        <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] px-4 py-3.5">
+          <Search className="h-5 w-5 shrink-0 text-[var(--accent)]" />
+          <input
+            ref={inputRef}
+            type="text"
+            value={query}
+            onChange={(e) => handleQueryChange(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Search movies or TV series..."
+            className="w-full bg-transparent text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
+          />
+
+          {loading && (
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--accent)]" />
+          )}
+
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                handleQueryChange("");
+                inputRef.current?.focus();
+              }}
+              aria-label="Clear search text"
+              className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-lg p-2 text-[var(--text-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[40px] cursor-pointer rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+          >
+            ESC
+          </button>
+        </div>
+
+        {/* Media Type Pills inside Modal */}
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 px-4 py-2">
+          <div className="flex items-center gap-1.5">
+            {(["all", "movie", "tv"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setType(option)}
+                className={`min-h-[40px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+                  type === option
+                    ? "bg-[var(--accent)] text-white"
+                    : "text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {option === "all"
+                  ? "All"
+                  : option === "movie"
+                  ? "Movies"
+                  : "TV Series"}
+              </button>
+            ))}
+          </div>
+
+          <span className="hidden text-[11px] text-[var(--text-muted)] sm:inline">
+            Use ↑ ↓ to navigate · Enter to open
+          </span>
+        </div>
+
+        {/* Modal Results / Recent Searches Body */}
+        <div className="max-h-[65vh] overflow-y-auto p-2">
+          {!query.trim() ? (
+            recentSearches.length > 0 ? (
+              <div className="p-2">
+                <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Recent Searches
+                </p>
+                <div className="space-y-1">
+                  {recentSearches.map((term) => (
+                    <div
+                      key={term}
+                      className="flex items-center justify-between rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] transition hover:bg-[var(--bg-elevated)]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleQueryChange(term)}
+                        className="flex flex-1 cursor-pointer items-center gap-2.5 text-left"
+                      >
+                        <Clock className="h-4 w-4 text-[var(--text-muted)]" />
+                        <span>{term}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeRecentQuery(term)}
+                        aria-label={`Remove ${term}`}
+                        className="cursor-pointer rounded-md p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="py-12 text-center text-sm text-[var(--text-muted)]">
+                Type a movie or TV series title to see instant results.
+              </div>
+            )
+          ) : loading && results.length === 0 ? (
+            <div className="flex items-center justify-center gap-2 py-12 text-sm text-[var(--text-muted)]">
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--accent)]" />
+              Searching TMDB...
+            </div>
+          ) : results.length === 0 ? (
+            <div className="py-12 text-center text-sm text-[var(--text-muted)]">
+              No results found for “{query.trim()}”.
+            </div>
+          ) : (
+            <div className="space-y-1">
+              {results.map((item, idx) => {
+                const { title, year, type: itemType } = getMediaDisplayInfo(item);
+                const posterUrl = getTmdbImageUrl(item.poster_path, "w185");
+                const isSelected = idx === activeIndex;
+
+                return (
+                  <button
+                    key={`${itemType}-${item.id}`}
+                    type="button"
+                    onClick={() => openMediaItem(item)}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    className={`flex w-full cursor-pointer items-center gap-3.5 rounded-xl p-2.5 text-left transition ${
+                      isSelected
+                        ? "bg-[var(--bg-elevated)]"
+                        : "hover:bg-[var(--bg-elevated)]/60"
+                    }`}
+                  >
+                    <div className="relative h-16 w-11 shrink-0 overflow-hidden rounded-lg bg-zinc-800">
+                      {posterUrl ? (
+                        <Image
+                          src={posterUrl}
+                          alt={title}
+                          fill
+                          sizes="44px"
+                          className="object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-zinc-500">
+                          {itemType === "tv" ? (
+                            <Tv className="h-4 w-4" />
+                          ) : (
+                            <Film className="h-4 w-4" />
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                          {title}
+                        </span>
+                        <span className="shrink-0 rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--text-muted)]">
+                          {itemType === "tv" ? "Series" : "Movie"}
+                        </span>
+                      </div>
+
+                      <div className="mt-0.5 flex items-center gap-2.5 text-xs text-[var(--text-muted)]">
+                        <span>{year}</span>
+                        {item.vote_average > 0 && (
+                          <span className="flex items-center gap-1 text-amber-500">
+                            <Star className="h-3 w-3 fill-amber-500" />
+                            {item.vote_average.toFixed(1)}
+                          </span>
+                        )}
+                      </div>
+
+                      {item.overview && (
+                        <p className="mt-1 line-clamp-1 text-xs text-[var(--text-muted)]">
+                          {item.overview}
+                        </p>
+                      )}
+                    </div>
+
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={handleViewAllResults}
+                className="mt-1 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 py-2.5 text-xs font-semibold text-[var(--accent)] transition hover:bg-[var(--bg-elevated)]"
+              >
+                <Search className="h-3.5 w-3.5" />
+                See all results for “{query.trim()}”
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
