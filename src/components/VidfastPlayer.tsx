@@ -138,7 +138,6 @@ export function VidfastPlayer({
               : "relative w-full overflow-hidden bg-black pt-[56.25%]"
           }
         >
-          {/* sandbox omits allow-popups & allow-top-navigation to block ad pop-ups and redirects */}
           <iframe
             key={frameKey}
             src={embedUrl}
@@ -147,7 +146,6 @@ export function VidfastPlayer({
             height="100%"
             onLoad={() => setLoadedFrameKey(frameKey)}
             className="absolute inset-0 block h-full w-full border-0"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
             allowFullScreen
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
             referrerPolicy="origin"
