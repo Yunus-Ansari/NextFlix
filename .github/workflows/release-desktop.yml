@@ -1,0 +1,55 @@
+name: Release Desktop & Android Apps
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "desktop-app/**"
+      - "public/downloads/NextFlix.apk"
+      - ".github/workflows/release-desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install desktop app dependencies
+        working-directory: desktop-app
+        run: npm ci
+
+      - name: Build Windows portable executable
+        working-directory: desktop-app
+        run: npm run build
+
+      - name: Rename portable executable
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "desktop-app/dist/*.exe" | Select-Object -First 1
+          if (-not $exe) { throw "No .exe built in desktop-app/dist" }
+          Copy-Item $exe.FullName "desktop-app/dist/NextFlix-Windows.exe" -Force
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: NextFlix Desktop & Android Apps
+          body: |
+            Official NextFlix WebView apps for Windows Desktop and Android with built-in pop-up & ad-redirect blocking.
+            - **Windows:** `NextFlix-Windows.exe` (portable, no installer needed)
+            - **Android:** `NextFlix.apk`
+          files: |
+            desktop-app/dist/NextFlix-Windows.exe
+            public/downloads/NextFlix.apk

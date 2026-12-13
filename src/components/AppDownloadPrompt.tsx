@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Tv,
   X,
 } from "lucide-react";
 import { NextFlixLogo } from "@/components/NextFlixLogo";
@@ -17,7 +18,7 @@ const DISMISS_DURATION_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 const APK_DOWNLOAD_URL = "/downloads/NextFlix.apk";
 const DESKTOP_DOWNLOAD_URL =
   process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL ||
-  "https://github.com/Yunus-Ansari/NextFlix/releases";
+  "https://github.com/Yunus-Ansari/NextFlix/releases/latest/download/NextFlix-Windows.exe";
 
 type DetectedPlatform = "android" | "desktop" | "other";
 
@@ -103,25 +104,25 @@ export function AppDownloadPrompt() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-3 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={dismissPrompt}
       role="dialog"
       aria-modal="true"
       aria-label="Download NextFlix App"
     >
       <div
-        className="nf-glass relative w-full max-w-md overflow-hidden rounded-[28px] bg-[var(--bg-surface-solid)] p-6 shadow-2xl sm:p-7"
+        className="nf-glass relative w-full max-w-md overflow-hidden rounded-[28px] bg-[var(--bg-surface-solid)] p-6 shadow-2xl sm:p-8"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="pointer-events-none absolute -top-16 left-1/2 h-36 w-64 -translate-x-1/2 rounded-full bg-[var(--accent-soft)] blur-3xl" />
+        <div className="pointer-events-none absolute -top-20 left-1/2 h-40 w-72 -translate-x-1/2 rounded-full bg-[var(--accent-soft)] blur-3xl" />
 
-        {/* Header */}
-        <div className="relative z-10 flex items-start justify-between gap-4">
+        {/* Top Bar */}
+        <div className="relative z-10 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <NextFlixLogo size="sm" />
-            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent-text)]">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent)]/25 bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent-text)]">
               <Sparkles className="h-3 w-3" />
-              Official App
+              App
             </span>
           </div>
 
@@ -129,43 +130,54 @@ export function AppDownloadPrompt() {
             type="button"
             onClick={dismissPrompt}
             aria-label="Dismiss download popup"
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Title & Benefits */}
+        {/* Heading & Feature Chips */}
         <div className="relative z-10 mt-5">
-          <h2 className="text-xl font-extrabold tracking-tight text-[var(--text-primary)]">
+          <h2 className="text-xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-2xl">
             {isAndroid
-              ? "Get the NextFlix Android App"
-              : "Get the NextFlix Desktop App"}
+              ? "Stream Better on Android"
+              : "Stream Better on Desktop"}
           </h2>
           <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
             {isAndroid
-              ? "Enjoy faster playback, fullscreen landscape video, and built-in pop-up & redirect blocking on your phone."
-              : "Stream in a dedicated Windows desktop window with built-in pop-up & ad-redirect blocking."}
+              ? "Dedicated mobile player with automatic pop-up and ad-redirect blocking."
+              : "Watch in a distraction-free Windows app with built-in pop-up blocking."}
           </p>
 
-          <div className="mt-4 flex items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 px-3.5 py-2.5 text-xs font-medium text-[var(--text-primary)]">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" />
-            <span>Blocks third-party embed pop-ups & top-level redirects</span>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-3 py-1 text-xs font-medium text-[var(--text-primary)]">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+              No Ad Redirects
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-3 py-1 text-xs font-medium text-[var(--text-primary)]">
+              <Tv className="h-3.5 w-3.5 text-[var(--accent)]" />
+              Synced with Web
+            </span>
           </div>
         </div>
 
-        {/* Platform-Aware Download Actions */}
-        <div className="relative z-10 mt-6 space-y-2.5">
+        {/* Spacious, Non-Touching Download Buttons */}
+        <div className="relative z-10 mt-6 flex flex-col gap-3.5">
           {isAndroid ? (
             <>
               <a
                 href={APK_DOWNLOAD_URL}
                 download="NextFlix.apk"
                 onClick={dismissPrompt}
-                className="flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-bold text-white shadow-[0_10px_26px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] active:scale-[0.98]"
+                className="flex min-h-[54px] w-full items-center justify-between gap-3 rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-bold text-white shadow-[0_10px_24px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] active:scale-[0.98]"
               >
-                <Smartphone className="h-4 w-4" />
-                <span>Download Android APK (3.5 MB)</span>
+                <span className="flex items-center gap-2.5">
+                  <Smartphone className="h-4 w-4 shrink-0" />
+                  <span>Download Android APK</span>
+                </span>
+                <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold">
+                  3.5 MB
+                </span>
               </a>
 
               <a
@@ -173,10 +185,13 @@ export function AppDownloadPrompt() {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={dismissPrompt}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+                className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-3 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] active:scale-[0.98]"
               >
-                <Monitor className="h-4 w-4" />
-                <span>Looking for Windows Desktop?</span>
+                <span className="flex items-center gap-2.5">
+                  <Monitor className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                  <span>Windows Desktop App</span>
+                </span>
+                <span className="text-[11px] text-[var(--text-muted)]">.exe</span>
               </a>
             </>
           ) : (
@@ -186,28 +201,41 @@ export function AppDownloadPrompt() {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={dismissPrompt}
-                className="flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-bold text-white shadow-[0_10px_26px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] active:scale-[0.98]"
+                className="flex min-h-[54px] w-full items-center justify-between gap-3 rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-bold text-white shadow-[0_10px_24px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] active:scale-[0.98]"
               >
-                <Monitor className="h-4 w-4" />
-                <span>Download for Windows (.exe)</span>
+                <span className="flex items-center gap-2.5">
+                  <Monitor className="h-4 w-4 shrink-0" />
+                  <span>Download for Windows</span>
+                </span>
+                <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold">
+                  .exe
+                </span>
               </a>
 
               <a
                 href={APK_DOWNLOAD_URL}
                 download="NextFlix.apk"
                 onClick={dismissPrompt}
-                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)]"
+                className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-3 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] active:scale-[0.98]"
               >
-                <Download className="h-4 w-4 text-[var(--accent)]" />
-                <span>Download Android APK (3.5 MB)</span>
+                <span className="flex items-center gap-2.5">
+                  <Download className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                  <span>Download Android APK</span>
+                </span>
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  3.5 MB
+                </span>
               </a>
             </>
           )}
+        </div>
 
+        {/* Footer Dismiss Link */}
+        <div className="relative z-10 mt-5 border-t border-[var(--border-subtle)] pt-3 text-center">
           <button
             type="button"
             onClick={dismissPrompt}
-            className="w-full cursor-pointer py-2 text-center text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+            className="min-h-[36px] cursor-pointer px-4 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
           >
             Continue in browser
           </button>
