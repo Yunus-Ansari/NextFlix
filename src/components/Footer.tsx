@@ -22,63 +22,95 @@ export function Footer() {
 
   return (
     <>
-      <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 text-sm sm:flex-row sm:px-6 lg:px-8">
-          <Link href="/" className="transition hover:opacity-90">
-            <NextFlixLogo size="sm" />
-          </Link>
+      <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] pb-24 pt-8 backdrop-blur-xl md:pb-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          {/* Top Row: Brand, Navigation Capsule, Action Pills */}
+          <div className="flex flex-col items-center justify-between gap-6 md:flex-row">
+            <div className="flex flex-col items-center gap-1.5 text-center md:items-start md:text-left">
+              <Link href="/" className="transition hover:opacity-90">
+                <NextFlixLogo size="sm" />
+              </Link>
+              <p className="text-xs text-[var(--text-muted)]">
+                Stream movies &amp; series seamlessly across web, Android &amp; desktop.
+              </p>
+            </div>
 
-          <p className="flex items-center gap-1.5 text-center text-sm font-medium text-[var(--text-primary)]">
-            <span>Made with</span>
-            <Heart
-              className="h-4 w-4 fill-[var(--accent)] text-[var(--accent)]"
-              aria-label="Love"
-            />
-            <span>by Yunus</span>
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-[var(--text-muted)] sm:gap-4">
-            <Link href="/" className="transition hover:text-[var(--text-primary)]">
-              Discover
-            </Link>
-            <Link
-              href="/?type=movie"
-              className="transition hover:text-[var(--text-primary)]"
+            <nav
+              aria-label="Footer navigation"
+              className="flex flex-wrap items-center justify-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 p-1 text-xs font-semibold text-[var(--text-muted)]"
             >
-              Movies
-            </Link>
-            <Link
-              href="/?type=tv"
-              className="transition hover:text-[var(--text-primary)]"
-            >
-              Series
-            </Link>
+              <Link
+                href="/"
+                className="rounded-full px-3.5 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)]"
+              >
+                Discover
+              </Link>
+              <Link
+                href="/?type=movie"
+                className="rounded-full px-3.5 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)]"
+              >
+                Movies
+              </Link>
+              <Link
+                href="/?type=tv"
+                className="rounded-full px-3.5 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)]"
+              >
+                Series
+              </Link>
+              <Link
+                href="/history"
+                className="rounded-full px-3.5 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)]"
+              >
+                History
+              </Link>
+            </nav>
 
-            {showGetApp && (
+            <div className="flex items-center gap-2.5">
+              {showGetApp && (
+                <button
+                  type="button"
+                  onClick={openAppDownloadPopup}
+                  className="flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] active:scale-95"
+                >
+                  <Download className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <span>Get App</span>
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={openAppDownloadPopup}
-                className="flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] active:scale-95"
+                onClick={() => setModalOpen(true)}
+                aria-label="Share NextFlix"
+                className="flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-bold text-white shadow-[0_8px_20px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] active:scale-95"
               >
-                <Download className="h-3.5 w-3.5 text-[var(--accent)]" />
-                <span>Get App</span>
+                <Share2 className="h-3.5 w-3.5" />
+                <span>Share</span>
               </button>
-            )}
+            </div>
+          </div>
 
-            <button
-              type="button"
-              onClick={() => setModalOpen(true)}
-              aria-label="Share NextFlix"
-              className="flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] active:scale-95"
-            >
-              <Share2 className="h-3.5 w-3.5 text-[var(--accent)]" />
-              <span>Share</span>
-            </button>
+          {/* Bottom Strip */}
+          <div className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-[var(--border-subtle)]/70 pt-5 text-xs text-[var(--text-muted)] sm:flex-row">
+            <p className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
+              <span>Made with</span>
+              <Heart
+                className="h-3.5 w-3.5 fill-[var(--accent)] text-[var(--accent)]"
+                aria-label="Love"
+              />
+              <span>by Yunus</span>
+            </p>
+            <p className="text-[11px]">
+              Metadata by TMDB · Streaming via VidFast &amp; CineSrc
+            </p>
           </div>
         </div>
       </footer>
 
-      <ShareModal isOpen={modalOpen} onClose={() => setModalOpen(false)} />
+      <ShareModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        sharePath="/"
+      />
     </>
   );
 }

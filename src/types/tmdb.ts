@@ -21,6 +21,7 @@ export interface MediaItem {
   vote_average: number;
   vote_count: number;
   genre_ids?: number[];
+  original_language?: string;
   popularity: number;
 }
 

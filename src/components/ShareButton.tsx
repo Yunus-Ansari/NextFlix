@@ -29,7 +29,7 @@ export function ShareButton({
         aria-label={mediaTitle ? `Share ${mediaTitle}` : "Share"}
         className={
           compact
-            ? "flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
+            ? "flex h-9 w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] sm:h-auto sm:w-auto sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
             : "flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] active:scale-95 sm:text-sm"
         }
       >

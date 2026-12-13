@@ -6,8 +6,16 @@ import { Navbar } from "@/components/Navbar";
 import { VidfastPlayer } from "@/components/VidfastPlayer";
 import { MediaExtras } from "@/components/MediaExtras";
 import { ShareButton } from "@/components/ShareButton";
+import { UpcomingNotice } from "@/components/UpcomingNotice";
 import { WatchHistoryTracker } from "@/components/WatchHistoryTracker";
-import { getMovieEmbedUrl, getStreamSources, getTmdbImageUrl } from "@/lib/media";
+import { WatchlistButton } from "@/components/WatchlistButton";
+import {
+  getMovieEmbedUrl,
+  getStreamSources,
+  getTmdbImageUrl,
+  getTodayIsoDate,
+  isMovieDetailsUnreleased,
+} from "@/lib/media";
 import { getMovieDetails } from "@/lib/tmdb";
 
 interface MoviePageProps {
@@ -24,7 +32,10 @@ export default async function MoviePage({ params }: MoviePageProps) {
     notFound();
   }
 
-  // Build VidFast + CineSrc embed URLs for this movie
+  const todayIso = getTodayIsoDate();
+  const unreleased = isMovieDetailsUnreleased(movie, todayIso);
+
+  // Build VidFast + CineSrc embed URLs only when movie is released
   const embedUrl = getMovieEmbedUrl(movie.id);
   const sources = getStreamSources({
     mediaType: "movie",
@@ -39,19 +50,21 @@ export default async function MoviePage({ params }: MoviePageProps) {
 
   const releaseYear = movie.release_date
     ? movie.release_date.slice(0, 4)
-    : "N/A";
+    : "TBA";
 
   return (
     <div className="min-h-screen bg-[var(--bg-app)]">
       <Navbar activeType="movie" />
 
-      <WatchHistoryTracker
-        tmdbId={movie.id}
-        mediaType="movie"
-        title={movie.title}
-        posterPath={movie.poster_path}
-        backdropPath={movie.backdrop_path}
-      />
+      {!unreleased && (
+        <WatchHistoryTracker
+          tmdbId={movie.id}
+          mediaType="movie"
+          title={movie.title}
+          posterPath={movie.poster_path}
+          backdropPath={movie.backdrop_path}
+        />
+      )}
 
       {/* Subtle Backdrop Banner Behind Top Content */}
       {backdropUrl && (
@@ -78,16 +91,28 @@ export default async function MoviePage({ params }: MoviePageProps) {
           Back to Browse
         </Link>
 
-        {/* Embedded Stream Movie Player */}
-        <VidfastPlayer
-          embedUrl={embedUrl}
-          sources={sources}
-          title={movie.title}
-          subtitle={movie.tagline || `Movie · ${releaseYear}`}
-          shareTitle={movie.title}
-          shareSubtitle={`Movie · ${releaseYear}`}
-          sharePath={`/movie/${movie.id}`}
-        />
+        {/* Embedded Stream Movie Player (hidden until released) */}
+        {unreleased ? (
+          <UpcomingNotice
+            title={movie.title}
+            mediaType="movie"
+            releaseDate={movie.release_date}
+            todayIso={todayIso}
+            backdropUrl={backdropUrl}
+            trailerKey={trailer?.key}
+            sharePath={`/movie/${movie.id}`}
+          />
+        ) : (
+          <VidfastPlayer
+            embedUrl={embedUrl}
+            sources={sources}
+            title={movie.title}
+            subtitle={movie.tagline || `Movie · ${releaseYear}`}
+            shareTitle={movie.title}
+            shareSubtitle={`Movie · ${releaseYear}`}
+            sharePath={`/movie/${movie.id}`}
+          />
+        )}
 
         {/* Movie Details Section */}
         <section className="grid grid-cols-1 gap-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 md:grid-cols-[220px_1fr]">
@@ -153,6 +178,16 @@ export default async function MoviePage({ params }: MoviePageProps) {
                 mediaTitle={movie.title}
                 mediaSubtitle={`Movie · ${releaseYear}`}
                 sharePath={`/movie/${movie.id}`}
+              />
+
+              <WatchlistButton
+                tmdbId={movie.id}
+                mediaType="movie"
+                title={movie.title}
+                posterPath={movie.poster_path}
+                backdropPath={movie.backdrop_path}
+                releaseDate={movie.release_date || undefined}
+                voteAverage={movie.vote_average}
               />
             </div>
 

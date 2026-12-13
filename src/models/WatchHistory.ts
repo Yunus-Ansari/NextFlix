@@ -71,6 +71,9 @@ WatchHistorySchema.index(
   { unique: true }
 );
 
+// Fast lookup for the user's most recently watched title
+WatchHistorySchema.index({ userId: 1, watchedAt: -1 });
+
 export const WatchHistory: Model<IWatchHistory> =
   mongoose.models.WatchHistory ||
   mongoose.model<IWatchHistory>("WatchHistory", WatchHistorySchema);

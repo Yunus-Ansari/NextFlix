@@ -121,7 +121,7 @@ export function VidfastPlayer({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
           {/* Stream Source Switcher: VidFast / CineSrc */}
           {sources && sources.length > 1 && (
             <div className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1">
@@ -136,7 +136,7 @@ export function VidfastPlayer({
                     key={src.id}
                     type="button"
                     onClick={() => handleSelectSource(src.id)}
-                    className={`min-h-[32px] cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                    className={`min-h-[30px] cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold transition ${
                       isActive
                         ? "bg-[var(--accent)] text-white shadow-sm"
                         : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -149,51 +149,57 @@ export function VidfastPlayer({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => setReloadKey((k) => k + 1)}
-            title="Reload player"
-            className="flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
-          >
-            <RefreshCw className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-            <span className="hidden sm:inline">Reload</span>
-          </button>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setReloadKey((k) => k + 1)}
+              title="Reload player"
+              aria-label="Reload player"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] sm:h-auto sm:w-auto sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
+            >
+              <RefreshCw className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+              <span className="hidden sm:inline">Reload</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setIsTheater((prev) => !prev)}
-            title={isTheater ? "Exit theater mode" : "Fit to full screen"}
-            className="flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
-          >
-            {isTheater ? (
-              <>
-                <Minimize2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-                <span className="hidden sm:inline">Exit Fit</span>
-              </>
-            ) : (
-              <>
-                <Maximize2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-                <span className="hidden sm:inline">Fit Screen</span>
-              </>
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={() => setIsTheater((prev) => !prev)}
+              title={isTheater ? "Exit theater mode" : "Fit to full screen"}
+              aria-label={isTheater ? "Exit theater mode" : "Fit to full screen"}
+              className="flex h-9 w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] sm:h-auto sm:w-auto sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
+            >
+              {isTheater ? (
+                <>
+                  <Minimize2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                  <span className="hidden sm:inline">Exit Fit</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                  <span className="hidden sm:inline">Fit Screen</span>
+                </>
+              )}
+            </button>
 
-          <ShareButton
-            compact
-            mediaTitle={shareTitle || title}
-            mediaSubtitle={shareSubtitle || subtitle}
-            sharePath={sharePath}
-          />
+            <ShareButton
+              compact
+              mediaTitle={shareTitle || title}
+              mediaSubtitle={shareSubtitle || subtitle}
+              sharePath={sharePath}
+            />
 
-          <a
-            href={activeUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--accent-soft)] px-3 py-2 text-xs font-medium text-[var(--accent-text)] transition hover:opacity-90 sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
-          >
-            <ExternalLink className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-            <span className="hidden sm:inline">Open Source</span>
-          </a>
+            <a
+              href={activeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open external source"
+              aria-label="Open external source"
+              className="flex h-9 w-9 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-soft)] text-xs font-medium text-[var(--accent-text)] transition hover:opacity-90 sm:h-auto sm:w-auto sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
+            >
+              <ExternalLink className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+              <span className="hidden sm:inline">Open Source</span>
+            </a>
+          </div>
         </div>
       </div>
 

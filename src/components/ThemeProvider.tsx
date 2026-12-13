@@ -22,18 +22,18 @@ export interface ThemeOption {
 }
 
 export const DARK_THEMES: ThemeOption[] = [
-  { id: "rose", label: "Crimson Cinema", swatch: "#f43f5e", bgPreview: "#0a0a0f", mode: "dark" },
-  { id: "ocean", label: "Deep Indigo", swatch: "#3b82f6", bgPreview: "#070b14", mode: "dark" },
-  { id: "emerald", label: "Emerald Noir", swatch: "#10b981", bgPreview: "#050908", mode: "dark" },
-  { id: "violet", label: "Cyber Violet", swatch: "#a855f7", bgPreview: "#090712", mode: "dark" },
-  { id: "amber", label: "Royal Gold", swatch: "#f59e0b", bgPreview: "#0c0a08", mode: "dark" },
+  { id: "rose", label: "Obsidian Crimson", swatch: "#f43f5e", bgPreview: "#07070b", mode: "dark" },
+  { id: "ocean", label: "Midnight Sapphire", swatch: "#3b82f6", bgPreview: "#050914", mode: "dark" },
+  { id: "emerald", label: "Aurora Emerald", swatch: "#10b981", bgPreview: "#040a08", mode: "dark" },
+  { id: "violet", label: "Nebula Velvet", swatch: "#a855f7", bgPreview: "#080612", mode: "dark" },
+  { id: "amber", label: "Noir Champagne", swatch: "#f59e0b", bgPreview: "#090806", mode: "dark" },
 ];
 
 export const LIGHT_THEMES: ThemeOption[] = [
-  { id: "light", label: "Warm Ivory", swatch: "#e11d48", bgPreview: "#f6f6f9", mode: "light" },
-  { id: "sky-light", label: "Sky Mist", swatch: "#2563eb", bgPreview: "#f1f6fc", mode: "light" },
-  { id: "sage-light", label: "Sage Paper", swatch: "#059669", bgPreview: "#f2f8f5", mode: "light" },
-  { id: "lavender-light", label: "Lavender Silk", swatch: "#7c3aed", bgPreview: "#f6f4fb", mode: "light" },
+  { id: "light", label: "Alabaster Rose", swatch: "#e11d48", bgPreview: "#f7f7fa", mode: "light" },
+  { id: "sky-light", label: "Glacier Blue", swatch: "#2563eb", bgPreview: "#f0f5fb", mode: "light" },
+  { id: "sage-light", label: "Botanical Mint", swatch: "#059669", bgPreview: "#f1f7f4", mode: "light" },
+  { id: "lavender-light", label: "Porcelain Violet", swatch: "#7c3aed", bgPreview: "#f5f3fb", mode: "light" },
 ];
 
 export const THEME_OPTIONS: ThemeOption[] = [...DARK_THEMES, ...LIGHT_THEMES];

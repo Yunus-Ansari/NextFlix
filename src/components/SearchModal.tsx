@@ -13,7 +13,12 @@ import {
   Tv,
   X,
 } from "lucide-react";
-import { getMediaDisplayInfo, getTmdbImageUrl } from "@/lib/media";
+import {
+  formatReleaseDate,
+  getMediaDisplayInfo,
+  getTmdbImageUrl,
+  isMediaUnreleased,
+} from "@/lib/media";
 import { triggerNavigationLoader } from "@/components/NavigationProgress";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import type { MediaItem } from "@/types/tmdb";
@@ -327,7 +332,9 @@ export function SearchModal({
           ) : (
             <div className="space-y-1">
               {results.map((item, idx) => {
-                const { title, year, type: itemType } = getMediaDisplayInfo(item);
+                const { title, year, rawDate, type: itemType } =
+                  getMediaDisplayInfo(item);
+                const unreleased = isMediaUnreleased(item);
                 const posterUrl = getTmdbImageUrl(item.poster_path, "w185");
                 const isSelected = idx === activeIndex;
 
@@ -371,10 +378,17 @@ export function SearchModal({
                         <span className="shrink-0 rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--text-muted)]">
                           {itemType === "tv" ? "Series" : "Movie"}
                         </span>
+                        {unreleased && (
+                          <span className="shrink-0 rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[var(--accent-text)]">
+                            Upcoming
+                          </span>
+                        )}
                       </div>
 
                       <div className="mt-0.5 flex items-center gap-2.5 text-xs text-[var(--text-muted)]">
-                        <span>{year}</span>
+                        <span>
+                          {unreleased ? formatReleaseDate(rawDate) : year}
+                        </span>
                         {item.vote_average > 0 && (
                           <span className="flex items-center gap-1 text-amber-500">
                             <Star className="h-3 w-3 fill-amber-500" />

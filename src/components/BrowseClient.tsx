@@ -1,30 +1,51 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
-import Image from "next/image";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  Bookmark,
   Search,
   SlidersHorizontal,
   X,
-  Play,
-  Star,
-  Info,
   Loader2,
   Sparkles,
+  Flame,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { FilterSelect } from "@/components/FilterSelect";
+import { HeroCarousel } from "@/components/HeroCarousel";
 import { MediaCard } from "@/components/MediaCard";
-import { getMediaDisplayInfo, getTmdbImageUrl } from "@/lib/media";
+import { MediaCarouselRow } from "@/components/MediaCarouselRow";
+import { TopTenRow } from "@/components/TopTenRow";
+import { ContinueWatchingRow } from "@/components/ContinueWatchingRow";
+import { BecauseYouWatchedRow } from "@/components/BecauseYouWatchedRow";
+import {
+  POPULAR_LANGUAGES,
+  PopularGenresRow,
+  PopularLanguagesRow,
+  PopularPlatformsRow,
+} from "@/components/ExplorePillsRows";
+import { UpcomingRow } from "@/components/UpcomingRow";
+import { useBecauseYouWatched } from "@/hooks/useBecauseYouWatched";
+import { getMediaDisplayInfo } from "@/lib/media";
+import { STREAMING_PLATFORMS } from "@/lib/platforms";
 import type { Genre, MediaItem } from "@/types/tmdb";
+
+type BrowseType = "all" | "movie" | "tv" | "upcoming";
 
 interface BrowseClientProps {
   initialItems: MediaItem[];
   initialTotalPages: number;
   movieGenres: Genre[];
   tvGenres: Genre[];
+  topTenAll: MediaItem[];
+  topTenMovies: MediaItem[];
+  topTenTv: MediaItem[];
+  upcomingItems: MediaItem[];
+  newlyArrivedItems: MediaItem[];
+  todayIso: string;
   currentYear: number;
-  initialType?: "all" | "movie" | "tv";
+  initialType?: BrowseType;
   initialQuery?: string;
 }
 
@@ -33,15 +54,26 @@ export function BrowseClient({
   initialTotalPages,
   movieGenres,
   tvGenres,
+  topTenAll,
+  topTenMovies,
+  topTenTv,
+  upcomingItems,
+  newlyArrivedItems,
+  todayIso,
   currentYear,
   initialType = "all",
   initialQuery = "",
 }: BrowseClientProps) {
-  const [type, setType] = useState<"all" | "movie" | "tv">(initialType);
+  const router = useRouter();
+  const [type, setType] = useState<BrowseType>(initialType);
   const [appliedQuery, setAppliedQuery] = useState(initialQuery);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [expandedGrid, setExpandedGrid] = useState(false);
 
   const [genre, setGenre] = useState("");
+  const [language, setLanguage] = useState("");
+  const [platform, setPlatform] = useState("");
   const [sortBy, setSortBy] = useState("popularity.desc");
   const [year, setYear] = useState("");
   const [minRating, setMinRating] = useState("");
@@ -54,11 +86,18 @@ export function BrowseClient({
   const [error, setError] = useState<string | null>(null);
 
   const isFirstRender = useRef(true);
+  const resultsHeadingRef = useRef<HTMLDivElement>(null);
 
-  const yearOptions = useMemo(
-    () => Array.from({ length: 45 }, (_, i) => String(currentYear - i)),
-    [currentYear]
-  );
+  const yearOptions = useMemo(() => {
+    if (type === "upcoming") {
+      return [
+        String(currentYear + 2),
+        String(currentYear + 1),
+        String(currentYear),
+      ];
+    }
+    return Array.from({ length: 45 }, (_, i) => String(currentYear - i));
+  }, [currentYear, type]);
 
   // Pick genre options based on selected media type
   const availableGenres = useMemo(() => {
@@ -73,6 +112,57 @@ export function BrowseClient({
     );
   }, [type, movieGenres, tvGenres]);
 
+  const genreSelectOptions = useMemo(
+    () => [
+      { value: "", label: "All Genres" },
+      ...availableGenres.map((g) => ({ value: String(g.id), label: g.name })),
+    ],
+    [availableGenres]
+  );
+
+  const sortSelectOptions = useMemo(
+    () => [
+      { value: "popularity.desc", label: "Most Popular" },
+      { value: "vote_average.desc", label: "Top Rated" },
+      { value: "primary_release_date.desc", label: "Newest Release" },
+    ],
+    []
+  );
+
+  const yearSelectOptions = useMemo(
+    () => [
+      { value: "", label: "Any Year" },
+      ...yearOptions.map((yr) => ({ value: yr, label: yr })),
+    ],
+    [yearOptions]
+  );
+
+  const ratingSelectOptions = useMemo(
+    () => [
+      { value: "", label: "Any Rating" },
+      { value: "6", label: "6.0+ Stars" },
+      { value: "7", label: "7.0+ Stars" },
+      { value: "8", label: "8.0+ Stars" },
+    ],
+    []
+  );
+
+  const languageSelectOptions = useMemo(
+    () => [
+      { value: "", label: "All Languages" },
+      ...POPULAR_LANGUAGES.map((l) => ({ value: l.code, label: l.label })),
+    ],
+    []
+  );
+
+  const platformSelectOptions = useMemo(
+    () => [
+      { value: "", label: "All Studios" },
+      ...STREAMING_PLATFORMS.map((p) => ({ value: p.id, label: p.label })),
+    ],
+    []
+  );
+
   // Fetch page 1 whenever filters or an explicitly applied search query change
   useEffect(() => {
     if (
@@ -80,6 +170,8 @@ export function BrowseClient({
       type === initialType &&
       appliedQuery === initialQuery &&
       !genre &&
+      !language &&
+      !platform &&
       !year &&
       !minRating &&
       sortBy === "popularity.desc"
@@ -102,6 +194,8 @@ export function BrowseClient({
         });
         if (appliedQuery) params.set("query", appliedQuery);
         if (genre) params.set("genre", genre);
+        if (language) params.set("language", language);
+        if (platform) params.set("platform", platform);
         if (year) params.set("year", year);
         if (minRating) params.set("minRating", minRating);
 
@@ -133,6 +227,8 @@ export function BrowseClient({
     type,
     appliedQuery,
     genre,
+    language,
+    platform,
     sortBy,
     year,
     minRating,
@@ -154,6 +250,8 @@ export function BrowseClient({
       });
       if (appliedQuery) params.set("query", appliedQuery);
       if (genre) params.set("genre", genre);
+      if (language) params.set("language", language);
+      if (platform) params.set("platform", platform);
       if (year) params.set("year", year);
       if (minRating) params.set("minRating", minRating);
 
@@ -181,39 +279,39 @@ export function BrowseClient({
     setType("all");
     setAppliedQuery("");
     setGenre("");
+    setLanguage("");
+    setPlatform("");
     setSortBy("popularity.desc");
     setYear("");
     setMinRating("");
+    setExpandedGrid(false);
     syncUrlType("all", "");
   }
 
+  const activeFilterCount =
+    (genre ? 1 : 0) +
+    (language ? 1 : 0) +
+    (platform ? 1 : 0) +
+    (year ? 1 : 0) +
+    (minRating ? 1 : 0) +
+    (sortBy !== "popularity.desc" ? 1 : 0);
+
   const hasActiveFilters = Boolean(
-    appliedQuery ||
-      type !== "all" ||
-      genre ||
-      year ||
-      minRating ||
-      sortBy !== "popularity.desc"
+    appliedQuery || type !== "all" || activeFilterCount > 0
   );
 
-  // Pick featured hero item from current items (falling back to initial hero)
-  // so switching Discover / Movies / Series or filters NEVER removes the hero or jumps the page.
-  const fallbackHero = useMemo(
-    () => initialItems.find((item) => Boolean(item.backdrop_path)) || null,
+  // Collect up to 5 featured slides with backdrop images for the swipeable Hero Carousel
+  const fallbackSlides = useMemo(
+    () => initialItems.filter((item) => Boolean(item.backdrop_path)).slice(0, 5),
     [initialItems]
   );
 
-  const heroItem = useMemo(
-    () => items.find((item) => Boolean(item.backdrop_path)) || fallbackHero,
-    [items, fallbackHero]
-  );
+  const heroSlides = useMemo(() => {
+    const active = items.filter((item) => Boolean(item.backdrop_path)).slice(0, 5);
+    return active.length > 0 ? active : fallbackSlides;
+  }, [items, fallbackSlides]);
 
-  const heroInfo = heroItem ? getMediaDisplayInfo(heroItem) : null;
-  const heroBackdrop = heroItem
-    ? getTmdbImageUrl(heroItem.backdrop_path, "w1280")
-    : null;
-
-  function syncUrlType(nextType: "all" | "movie" | "tv", nextQuery = appliedQuery) {
+  function syncUrlType(nextType: BrowseType, nextQuery = appliedQuery) {
     if (typeof window === "undefined") return;
     const url = new URL(window.location.href);
     if (nextType === "all") url.searchParams.delete("type");
@@ -223,16 +321,98 @@ export function BrowseClient({
     window.history.replaceState({}, "", url.toString());
   }
 
-  function handleSelectType(nextType: "all" | "movie" | "tv") {
+  function handleSelectType(nextType: BrowseType) {
     setType(nextType);
     setGenre("");
+    setYear("");
+    setExpandedGrid(false);
     syncUrlType(nextType, appliedQuery);
   }
+
+  function scrollToResults() {
+    setTimeout(() => {
+      resultsHeadingRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 50);
+  }
+
+  const showHomeShelves =
+    !appliedQuery &&
+    !genre &&
+    !language &&
+    !platform &&
+    !year &&
+    !minRating &&
+    sortBy === "popularity.desc" &&
+    type !== "upcoming";
+
+  const showCarouselHome = showHomeShelves && !expandedGrid;
+
+  const mainSectionHeading = appliedQuery
+    ? `Search results for "${appliedQuery}"`
+    : type === "upcoming"
+    ? "Upcoming Movies & Series"
+    : type === "movie"
+    ? "Explore Movies"
+    : type === "tv"
+    ? "Explore TV Series"
+    : hasActiveFilters
+    ? "Filtered Results"
+    : "Trending Movies & Series";
+
+  const scopedMediaType: "all" | "movie" | "tv" =
+    type === "movie" ? "movie" : type === "tv" ? "tv" : "all";
+
+  const {
+    continueWatching,
+    watchlist,
+    sections: bywSections,
+  } = useBecauseYouWatched(showHomeShelves, scopedMediaType);
+
+  const watchlistKeys = useMemo(
+    () =>
+      new Set(
+        watchlist.map(
+          (item) => `${getMediaDisplayInfo(item).type}-${item.id}`
+        )
+      ),
+    [watchlist]
+  );
+
+  const scopedUpcomingItems = useMemo(() => {
+    if (scopedMediaType === "all") return upcomingItems;
+    return upcomingItems.filter(
+      (item) => getMediaDisplayInfo(item).type === scopedMediaType
+    );
+  }, [upcomingItems, scopedMediaType]);
+
+  const scopedNewlyArrivedItems = useMemo(() => {
+    if (scopedMediaType === "all") return newlyArrivedItems;
+    return newlyArrivedItems.filter(
+      (item) => getMediaDisplayInfo(item).type === scopedMediaType
+    );
+  }, [newlyArrivedItems, scopedMediaType]);
+
+  const newlyArrivedTitle =
+    scopedMediaType === "movie"
+      ? "Newly Arrived Movies"
+      : scopedMediaType === "tv"
+      ? "Newly Arrived Series"
+      : "Newly Arrived";
+
+  const upcomingRowTitle =
+    scopedMediaType === "movie"
+      ? "Upcoming Movies"
+      : scopedMediaType === "tv"
+      ? "Upcoming Series"
+      : "Upcoming Releases";
 
   return (
     <div className="min-h-screen bg-[var(--bg-app)]">
       <Navbar
-        activeType={type}
+        activeType={type === "upcoming" ? "all" : type}
         showSearchButton={false}
         onTypeSelect={handleSelectType}
         externalSearchOpen={searchModalOpen}
@@ -245,201 +425,183 @@ export function BrowseClient({
       />
 
       <main className="mx-auto max-w-7xl px-4 pb-16 pt-5 sm:px-6 lg:px-8">
-        {/* Featured Hero Banner (persistent height so switching tabs/filters never jumps the page) */}
-        {heroItem && heroInfo && heroBackdrop && (
-          <section className="relative mb-6 overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-zinc-900 sm:mb-8">
-            <div className="relative h-[250px] w-full sm:h-[380px] md:h-[420px]">
-              <Image
-                src={heroBackdrop}
-                alt={heroInfo.title}
-                fill
-                priority
-                sizes="100vw"
-                className={`object-cover object-center transition duration-500 ${
-                  loading ? "opacity-50 scale-[1.01]" : "opacity-100"
-                }`}
-              />
-              {/* Dark overlay so hero white text always stays readable in any theme */}
-              <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-transparent" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-black/20" />
+        {/* Swipeable Hero Card Deck on Mobile + Spotlight Carousel on Desktop */}
+        <HeroCarousel
+          slides={heroSlides}
+          todayIso={todayIso}
+          browseType={type}
+          loading={loading}
+          watchlistKeys={watchlistKeys}
+        />
 
-              {loading && (
-                <div className="absolute top-4 right-4 z-20 flex items-center gap-2 rounded-full border border-white/15 bg-black/70 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" />
-                  Updating...
-                </div>
-              )}
-
-              <div className="relative z-10 flex h-full max-w-2xl flex-col justify-end p-5 sm:p-10">
-                <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold sm:mb-3 sm:gap-2.5 sm:text-xs">
-                  <span className="flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-1 text-white">
-                    <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                    {type === "movie"
-                      ? "Featured Movie"
-                      : type === "tv"
-                      ? "Featured Series"
-                      : "Trending Now"}
+        {/* Search Trigger + Filter Control Panel (compact on mobile) */}
+        <section className="nf-glass relative z-30 mb-6 rounded-[24px] p-3.5 sm:mb-8 sm:rounded-[26px] sm:p-5">
+          <div className="flex flex-col gap-2.5 sm:gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-1 items-center gap-2">
+              {/* Clicking this opens the YouTube/Google-style Search Modal */}
+              <button
+                type="button"
+                onClick={() => setSearchModalOpen(true)}
+                className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-left text-sm text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] sm:min-h-[48px] sm:px-4 sm:py-3"
+              >
+                <span className="flex min-w-0 items-center gap-2.5 truncate">
+                  <Search className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                  <span className="truncate text-xs sm:text-sm">
+                    {appliedQuery
+                      ? `Searched: "${appliedQuery}"`
+                      : "Search movies or series..."}
                   </span>
-                  <span className="rounded-full border border-white/15 bg-black/50 px-2.5 py-1 text-zinc-200 backdrop-blur-md">
-                    {heroInfo.type === "tv" ? "TV Series" : "Movie"} ·{" "}
-                    {heroInfo.year}
-                  </span>
-                  <span className="flex items-center gap-1 rounded-full border border-white/15 bg-black/50 px-2.5 py-1 text-amber-400 backdrop-blur-md">
-                    <Star className="h-3 w-3 fill-amber-400 sm:h-3.5 sm:w-3.5" />
-                    {heroItem.vote_average.toFixed(1)}
-                  </span>
-                </div>
-
-                <h1 className="line-clamp-1 text-2xl font-extrabold tracking-tight text-white sm:line-clamp-2 sm:text-4xl lg:text-5xl">
-                  {heroInfo.title}
-                </h1>
-
-                <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-zinc-200 sm:mt-3 sm:line-clamp-3 sm:text-base">
-                  {heroItem.overview}
-                </p>
-
-                <div className="mt-4 flex flex-wrap items-center gap-2.5 sm:mt-6 sm:gap-3">
-                  <Link
-                    href={
-                      heroInfo.type === "tv"
-                        ? `/tv/${heroItem.id}`
-                        : `/movie/${heroItem.id}`
-                    }
-                    className="flex min-h-[42px] items-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-white shadow-[0_10px_28px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] sm:min-h-[46px] sm:px-5 sm:py-3 sm:text-sm"
-                  >
-                    <Play className="h-4 w-4 fill-white" />
-                    Watch Now
-                  </Link>
-                  <Link
-                    href={
-                      heroInfo.type === "tv"
-                        ? `/tv/${heroItem.id}`
-                        : `/movie/${heroItem.id}`
-                    }
-                    className="flex min-h-[42px] items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/20 sm:min-h-[46px] sm:px-5 sm:py-3 sm:text-sm"
-                  >
-                    <Info className="h-4 w-4" />
-                    Details
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* Search Trigger + Filter Control Panel */}
-        <section className="nf-glass mb-8 rounded-[26px] p-4 sm:p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            {/* Clicking this opens the YouTube/Google-style Search Modal */}
-            <button
-              type="button"
-              onClick={() => setSearchModalOpen(true)}
-              className="flex min-h-[48px] flex-1 cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-left text-sm text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
-            >
-              <span className="flex items-center gap-2.5 truncate">
-                <Search className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-                <span className="truncate">
-                  {appliedQuery
-                    ? `Searched: "${appliedQuery}" — click to search again`
-                    : "Search any movie or TV series..."}
                 </span>
-              </span>
-              <kbd className="hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-muted)] sm:inline-block">
-                /
-              </kbd>
-            </button>
+                <kbd className="hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-muted)] sm:inline-block">
+                  /
+                </kbd>
+              </button>
 
-            {/* Type Toggle Buttons */}
-            <div className="flex items-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5">
-              {(["all", "movie", "tv"] as const).map((mediaOption) => (
-                <button
-                  key={mediaOption}
-                  type="button"
-                  onClick={() => handleSelectType(mediaOption)}
-                  className={`min-h-[44px] flex-1 cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold transition sm:flex-initial ${
-                    type === mediaOption
-                      ? "bg-[var(--accent)] text-white shadow-[0_6px_18px_-6px_var(--accent-glow)]"
-                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  {mediaOption === "all"
-                    ? "All"
-                    : mediaOption === "movie"
-                    ? "Movies"
-                    : "TV Series"}
-                </button>
-              ))}
+              {/* Mobile Collapsible Filters Toggle */}
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen((prev) => !prev)}
+                aria-expanded={mobileFiltersOpen}
+                aria-label="Toggle filters"
+                className={`flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl border px-3.5 py-2 text-xs font-semibold transition sm:hidden ${
+                  mobileFiltersOpen || activeFilterCount > 0
+                    ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                }`}
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+                <span>Filters</span>
+                {activeFilterCount > 0 && (
+                  <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-bold text-white">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {/* Single-Row Compact Type Toggle Buttons */}
+            <div className="grid grid-cols-4 gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 sm:flex sm:items-center sm:gap-1.5 sm:p-1.5">
+              {(["all", "movie", "tv", "upcoming"] as const).map(
+                (mediaOption) => (
+                  <button
+                    key={mediaOption}
+                    type="button"
+                    onClick={() => handleSelectType(mediaOption)}
+                    className={`min-h-[38px] cursor-pointer truncate rounded-xl px-2 py-2 text-xs font-semibold transition sm:min-h-[44px] sm:flex-initial sm:px-4 sm:py-2.5 sm:text-sm ${
+                      type === mediaOption
+                        ? "bg-[var(--accent)] text-white shadow-[0_6px_18px_-6px_var(--accent-glow)]"
+                        : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {mediaOption === "all" ? (
+                      "All"
+                    ) : mediaOption === "movie" ? (
+                      "Movies"
+                    ) : mediaOption === "tv" ? (
+                      <>
+                        <span className="sm:hidden">Series</span>
+                        <span className="hidden sm:inline">TV Series</span>
+                      </>
+                    ) : (
+                      "Upcoming"
+                    )}
+                  </button>
+                )
+              )}
             </div>
           </div>
 
-          {/* Filter Dropdowns */}
-          <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-[var(--border-subtle)] pt-4 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
-            <span className="col-span-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] sm:col-span-1">
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent)]" />
-              Filters
-            </span>
+          {/* Filter Dropdowns (collapsed by default on mobile; always visible on sm+) */}
+          <div
+            className={`mt-3.5 grid-cols-2 gap-2.5 border-t border-[var(--border-subtle)] pt-3.5 sm:mt-4 sm:flex sm:flex-wrap sm:items-center sm:gap-3 sm:pt-4 ${
+              mobileFiltersOpen ? "grid" : "hidden sm:flex"
+            }`}
+          >
+            <div className="col-span-2 flex items-center justify-between sm:col-span-1 sm:w-auto">
+              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent)]" />
+                Filters
+              </span>
 
-            {/* Genre Select */}
-            <select
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="flex cursor-pointer items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-text)] transition hover:opacity-90 sm:hidden"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Reset
+                </button>
+              )}
+            </div>
+
+            {/* Custom Genre Filter */}
+            <FilterSelect
+              label="Genre"
               value={genre}
-              onChange={(e) => setGenre(e.target.value)}
-              aria-label="Filter by genre"
-              className="min-h-[44px] w-full cursor-pointer rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] sm:w-auto"
-            >
-              <option value="">All Genres</option>
-              {availableGenres.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
+              options={genreSelectOptions}
+              onChange={setGenre}
+              isActive={Boolean(genre)}
+              mobileColumns={2}
+            />
 
-            {/* Sort Select */}
-            <select
+            {/* Custom Language Filter */}
+            <FilterSelect
+              label="Language"
+              value={language}
+              options={languageSelectOptions}
+              onChange={setLanguage}
+              isActive={Boolean(language)}
+              mobileColumns={2}
+            />
+
+            {/* Custom Streaming Studio Filter */}
+            <FilterSelect
+              label="Studio"
+              value={platform}
+              options={platformSelectOptions}
+              onChange={setPlatform}
+              disabled={Boolean(appliedQuery) || type === "upcoming"}
+              isActive={Boolean(platform)}
+              mobileColumns={2}
+            />
+
+            {/* Custom Sort Filter */}
+            <FilterSelect
+              label="Sort By"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
+              options={sortSelectOptions}
+              onChange={setSortBy}
               disabled={Boolean(appliedQuery)}
-              aria-label="Sort results"
-              className="min-h-[44px] w-full cursor-pointer rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-            >
-              <option value="popularity.desc">Most Popular</option>
-              <option value="vote_average.desc">Top Rated</option>
-              <option value="primary_release_date.desc">Newest Release</option>
-            </select>
+              isActive={sortBy !== "popularity.desc"}
+              mobileColumns={1}
+            />
 
-            {/* Year Select */}
-            <select
+            {/* Custom Year Filter */}
+            <FilterSelect
+              label="Release Year"
               value={year}
-              onChange={(e) => setYear(e.target.value)}
-              aria-label="Filter by release year"
-              className="min-h-[44px] w-full cursor-pointer rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] sm:w-auto"
-            >
-              <option value="">Any Year</option>
-              {yearOptions.map((yr) => (
-                <option key={yr} value={yr}>
-                  {yr}
-                </option>
-              ))}
-            </select>
+              options={yearSelectOptions}
+              onChange={setYear}
+              isActive={Boolean(year)}
+              mobileColumns={3}
+            />
 
-            {/* Minimum Rating Select */}
-            <select
+            {/* Custom Minimum Rating Filter */}
+            <FilterSelect
+              label="Minimum Rating"
               value={minRating}
-              onChange={(e) => setMinRating(e.target.value)}
-              aria-label="Filter by minimum rating"
-              className="min-h-[44px] w-full cursor-pointer rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] sm:w-auto"
-            >
-              <option value="">Any Rating</option>
-              <option value="6">6.0+ Stars</option>
-              <option value="7">7.0+ Stars</option>
-              <option value="8">8.0+ Stars</option>
-            </select>
+              options={ratingSelectOptions}
+              onChange={setMinRating}
+              isActive={Boolean(minRating)}
+              mobileColumns={1}
+            />
 
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="col-span-2 flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-text)] transition hover:opacity-90 sm:col-span-1 sm:ml-auto"
+                className="hidden min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-text)] transition hover:opacity-90 sm:ml-auto sm:flex"
               >
                 <X className="h-4 w-4" />
                 Reset
@@ -448,96 +610,197 @@ export function BrowseClient({
           </div>
         </section>
 
-        {/* Section Heading */}
-        <div className="mb-5 flex items-center justify-between gap-3">
-          <h2 className="text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
-            {appliedQuery
-              ? `Search results for "${appliedQuery}"`
-              : type === "movie"
-              ? "Explore Movies"
-              : type === "tv"
-              ? "Explore TV Series"
-              : hasActiveFilters
-              ? "Filtered Results"
-              : "Trending Movies & Series"}
-          </h2>
-          {loading ? (
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Loading titles...
-            </span>
-          ) : (
-            <span className="text-xs text-[var(--text-muted)]">
-              Showing {items.length} titles
-            </span>
-          )}
-        </div>
+        {/* Default Homepage Horizontal Shelves Flow (Scattered Categories + Media Shelves) */}
+        {showCarouselHome ? (
+          <>
+            <ContinueWatchingRow items={continueWatching} />
 
-        {/* Error Message */}
-        {error && (
-          <div className="mb-6 rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-400">
-            {error}
-          </div>
-        )}
+            <TopTenRow
+              allItems={topTenAll}
+              movieItems={topTenMovies}
+              tvItems={topTenTv}
+              activeBrowseType={type}
+            />
 
-        {/* Results Grid or Skeletons */}
-        {loading ? (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {Array.from({ length: 10 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="aspect-[2/3] animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-              />
-            ))}
-          </div>
-        ) : items.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-16 text-center">
-            <p className="text-base font-semibold text-[var(--text-primary)]">
-              No movies or series matched your search.
-            </p>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              Try clearing some filters or searching with a different keyword.
-            </p>
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="mt-4 cursor-pointer rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--accent-hover)]"
-              >
-                Reset Filters
-              </button>
-            )}
-          </div>
+            <PopularLanguagesRow
+              selectedLanguage={language}
+              onSelectLanguage={(code) => {
+                setLanguage(code);
+                if (code) scrollToResults();
+              }}
+            />
+
+            <BecauseYouWatchedRow
+              section={bywSections[0]}
+              todayIso={todayIso}
+            />
+
+            <MediaCarouselRow
+              title={mainSectionHeading}
+              icon={<Sparkles className="h-5 w-5 shrink-0 text-[var(--accent)]" />}
+              items={items}
+              todayIso={todayIso}
+              keyPrefix="trending"
+              actionLabel="View All Titles"
+              mobileActionLabel="View All"
+              onAction={() => setExpandedGrid(true)}
+            />
+
+            <PopularPlatformsRow
+              selectedPlatform={platform}
+              onSelectPlatform={(platformId) => {
+                setPlatform(platformId);
+                if (platformId) scrollToResults();
+              }}
+            />
+
+            <MediaCarouselRow
+              title={newlyArrivedTitle}
+              subtitle="Fresh releases from the last 45 days"
+              icon={<Flame className="h-5 w-5 shrink-0 text-[var(--accent)]" />}
+              items={scopedNewlyArrivedItems}
+              todayIso={todayIso}
+              keyPrefix="newly-arrived"
+            />
+
+            <MediaCarouselRow
+              title="My Watchlist"
+              icon={
+                <Bookmark className="h-5 w-5 shrink-0 text-[var(--accent)]" />
+              }
+              items={watchlist}
+              todayIso={todayIso}
+              keyPrefix="watchlist"
+              actionLabel="Manage List"
+              mobileActionLabel="View All"
+              onAction={() => router.push("/history?tab=watchlist")}
+            />
+
+            <PopularGenresRow
+              genres={availableGenres}
+              selectedGenre={genre}
+              onSelectGenre={(idStr) => {
+                setGenre(idStr);
+                if (idStr) scrollToResults();
+              }}
+            />
+
+            <BecauseYouWatchedRow
+              section={bywSections[1]}
+              todayIso={todayIso}
+            />
+
+            <UpcomingRow
+              title={upcomingRowTitle}
+              items={scopedUpcomingItems}
+              todayIso={todayIso}
+              onSeeAll={() => handleSelectType("upcoming")}
+            />
+
+            <BecauseYouWatchedRow
+              section={bywSections[2]}
+              todayIso={todayIso}
+            />
+          </>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {items.map((item) => (
-                <MediaCard
-                  key={`${item.media_type ?? "media"}-${item.id}`}
-                  item={item}
-                />
-              ))}
+            {/* Expanded / Filtered Multi-Column Catalog Grid */}
+            <div
+              ref={resultsHeadingRef}
+              className="mb-5 flex scroll-mt-24 flex-wrap items-center justify-between gap-3"
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
+                  {mainSectionHeading}
+                </h2>
+                {expandedGrid && showHomeShelves && (
+                  <button
+                    type="button"
+                    onClick={() => setExpandedGrid(false)}
+                    className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                  >
+                    Back to Shelves
+                  </button>
+                )}
+              </div>
+
+              {loading ? (
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Loading titles...
+                </span>
+              ) : (
+                <span className="text-xs text-[var(--text-muted)]">
+                  Showing {items.length} titles
+                </span>
+              )}
             </div>
 
-            {/* Pagination / Load More */}
-            {page < totalPages && (
-              <div className="mt-10 flex justify-center">
-                <button
-                  type="button"
-                  onClick={handleLoadMore}
-                  disabled={loadingMore}
-                  className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-3 text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] disabled:opacity-50 sm:w-auto"
-                >
-                  {loadingMore ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Loading more...
-                    </>
-                  ) : (
-                    "Load More Titles"
-                  )}
-                </button>
+            {error && (
+              <div className="mb-6 rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-400">
+                {error}
               </div>
+            )}
+
+            {loading ? (
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                {Array.from({ length: 10 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="aspect-[2/3] animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+                  />
+                ))}
+              </div>
+            ) : items.length === 0 ? (
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-16 text-center">
+                <p className="text-base font-semibold text-[var(--text-primary)]">
+                  No movies or series matched your search.
+                </p>
+                <p className="mt-1 text-sm text-[var(--text-muted)]">
+                  Try clearing some filters or searching with a different keyword.
+                </p>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="mt-4 cursor-pointer rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--accent-hover)]"
+                  >
+                    Reset Filters
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                  {items.map((item) => (
+                    <MediaCard
+                      key={`${item.media_type ?? "media"}-${item.id}`}
+                      item={item}
+                      todayIso={todayIso}
+                    />
+                  ))}
+                </div>
+
+                {page < totalPages && (
+                  <div className="mt-10 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={handleLoadMore}
+                      disabled={loadingMore}
+                      className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-3 text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] disabled:opacity-50 sm:w-auto"
+                    >
+                      {loadingMore ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Loading more...
+                        </>
+                      ) : (
+                        "Load More Titles"
+                      )}
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </>
         )}

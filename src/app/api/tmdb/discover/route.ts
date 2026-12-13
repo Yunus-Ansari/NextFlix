@@ -1,11 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { discoverMedia, getTrending, searchMedia } from "@/lib/tmdb";
+import { getTodayIsoDate, isMediaUnreleased } from "@/lib/media";
+import { findStreamingPlatform } from "@/lib/platforms";
+import {
+  discoverMedia,
+  getTrending,
+  getUpcomingMedia,
+  searchMedia,
+} from "@/lib/tmdb";
 import type { MediaItem, MediaType } from "@/types/tmdb";
 
 /**
  * GET /api/tmdb/discover
  * Query params:
- *  - type: "all" | "movie" | "tv" (default: "all")
+ *  - type: "all" | "movie" | "tv" | "upcoming" (default: "all")
  *  - query: search string (optional)
  *  - genre: TMDB genre ID (optional)
  *  - sortBy: TMDB sort_by value, e.g. "popularity.desc" | "vote_average.desc" | "primary_release_date.desc"
@@ -16,13 +23,22 @@ import type { MediaItem, MediaType } from "@/types/tmdb";
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = request.nextUrl;
+    const todayIso = getTodayIsoDate();
 
     const rawType = searchParams.get("type") || "all";
+    const isUpcoming = rawType === "upcoming";
     const type: "all" | MediaType =
       rawType === "movie" || rawType === "tv" ? rawType : "all";
 
     const query = (searchParams.get("query") || "").trim();
     const genre = searchParams.get("genre") || "";
+    const language = searchParams.get("language") || "";
+    const platformId = searchParams.get("platform") || "";
+    const platformObj = platformId
+      ? findStreamingPlatform(platformId)
+      : undefined;
+    const providerIds = platformObj?.providerIds;
+    const watchRegion = platformObj?.watchRegion;
     const sortBy = searchParams.get("sortBy") || "popularity.desc";
     const year = searchParams.get("year") || "";
     const minRating = searchParams.get("minRating") || "";
@@ -32,13 +48,19 @@ export async function GET(request: NextRequest) {
     if (query) {
       const searchResult = await searchMedia({ query, type, year, page });
 
-      // TMDB /search does not support genre or minRating query params directly,
+      // TMDB /search does not support genre, language, or minRating query params directly,
       // so we apply them cleanly if the user combined Search with extra filters.
       let filtered = searchResult.results;
 
       if (genre) {
         const genreId = Number(genre);
         filtered = filtered.filter((item) => item.genre_ids?.includes(genreId));
+      }
+
+      if (language) {
+        filtered = filtered.filter(
+          (item) => item.original_language === language
+        );
       }
 
       if (minRating) {
@@ -59,14 +81,49 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Case 2: "All" media types with no specific filters -> show trending
+    // Case 1.5: Dedicated "Upcoming" tab -> only unreleased movies & series
+    if (isUpcoming) {
+      const upcoming = await getUpcomingMedia(
+        page,
+        genre || undefined,
+        sortBy,
+        language || undefined
+      );
+      let results = upcoming.results;
+      if (year) {
+        results = results.filter((item) => {
+          const date = item.release_date || item.first_air_date || "";
+          return date.startsWith(year);
+        });
+      }
+      if (minRating) {
+        const min = Number(minRating);
+        results = results.filter((item) => item.vote_average >= min);
+      }
+      return NextResponse.json({
+        ...upcoming,
+        results,
+      });
+    }
+
+    // Case 2: "All" media types with no specific filters -> show trending (released only)
     const hasFilters = Boolean(
-      genre || year || minRating || sortBy !== "popularity.desc"
+      genre ||
+        language ||
+        providerIds ||
+        year ||
+        minRating ||
+        sortBy !== "popularity.desc"
     );
 
     if (type === "all" && !hasFilters) {
       const trending = await getTrending("all", "week", page);
-      return NextResponse.json(trending);
+      return NextResponse.json({
+        ...trending,
+        results: trending.results.filter(
+          (item) => !isMediaUnreleased(item, todayIso)
+        ),
+      });
     }
 
     // Case 3: "All" media types WITH filters -> discover both movies & TV and merge
@@ -75,10 +132,23 @@ export async function GET(request: NextRequest) {
         sortBy === "primary_release_date.desc" ? "first_air_date.desc" : sortBy;
 
       const [movies, tvShows] = await Promise.all([
-        discoverMedia({ type: "movie", genre, sortBy, year, minRating, page }),
+        discoverMedia({
+          type: "movie",
+          genre,
+          language,
+          providerIds,
+          watchRegion,
+          sortBy,
+          year,
+          minRating,
+          page,
+        }),
         discoverMedia({
           type: "tv",
           genre,
+          language,
+          providerIds,
+          watchRegion,
           sortBy: tvSortBy,
           year,
           minRating,
@@ -117,6 +187,9 @@ export async function GET(request: NextRequest) {
     const discovered = await discoverMedia({
       type,
       genre,
+      language,
+      providerIds,
+      watchRegion,
       sortBy: tvSafeSort,
       year,
       minRating,

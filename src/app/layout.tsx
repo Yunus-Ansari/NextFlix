@@ -4,6 +4,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { AppDownloadPrompt } from "@/components/AppDownloadPrompt";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Footer } from "@/components/Footer";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { NavigationProgress } from "@/components/NavigationProgress";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
@@ -48,6 +49,9 @@ export default function RootLayout({
             </Suspense>
             <div className="flex-1">{children}</div>
             <Footer />
+            <Suspense fallback={null}>
+              <MobileBottomNav />
+            </Suspense>
             <AppDownloadPrompt />
           </AuthProvider>
         </ThemeProvider>

@@ -6,7 +6,13 @@ import { Navbar } from "@/components/Navbar";
 import { TvEpisodeSelector } from "@/components/TvEpisodeSelector";
 import { MediaExtras } from "@/components/MediaExtras";
 import { ShareButton } from "@/components/ShareButton";
-import { getTmdbImageUrl } from "@/lib/media";
+import { UpcomingNotice } from "@/components/UpcomingNotice";
+import { WatchlistButton } from "@/components/WatchlistButton";
+import {
+  getTmdbImageUrl,
+  getTodayIsoDate,
+  isTvDetailsUnreleased,
+} from "@/lib/media";
 import { getTvDetails, getTvSeasonDetails } from "@/lib/tmdb";
 
 interface TvPageProps {
@@ -25,6 +31,9 @@ export default async function TvPage({ params, searchParams }: TvPageProps) {
     notFound();
   }
 
+  const todayIso = getTodayIsoDate();
+  const unreleased = isTvDetailsUnreleased(show, todayIso);
+
   // Pick initial season (default to Season 1, or first available season, or ?s= param)
   const firstRegularSeason =
     show.seasons.find((s) => s.season_number > 0)?.season_number ??
@@ -42,10 +51,12 @@ export default async function TvPage({ params, searchParams }: TvPageProps) {
     Number.isInteger(parsedEpisode) && parsedEpisode >= 1 ? parsedEpisode : 1;
 
   let initialSeasonDetails = null;
-  try {
-    initialSeasonDetails = await getTvSeasonDetails(id, initialSeason);
-  } catch {
-    initialSeasonDetails = null;
+  if (!unreleased) {
+    try {
+      initialSeasonDetails = await getTvSeasonDetails(id, initialSeason);
+    } catch {
+      initialSeasonDetails = null;
+    }
   }
 
   const backdropUrl = getTmdbImageUrl(show.backdrop_path, "w1280");
@@ -84,17 +95,29 @@ export default async function TvPage({ params, searchParams }: TvPageProps) {
           Back to Series
         </Link>
 
-        {/* Interactive Player + Season & Episode Switcher */}
-        <TvEpisodeSelector
-          tvId={show.id}
-          showName={show.name}
-          posterPath={show.poster_path}
-          backdropPath={show.backdrop_path}
-          seasons={show.seasons}
-          initialSeason={initialSeason}
-          initialEpisode={initialEpisode}
-          initialSeasonDetails={initialSeasonDetails}
-        />
+        {/* Interactive Player + Season & Episode Switcher (hidden until released) */}
+        {unreleased ? (
+          <UpcomingNotice
+            title={show.name}
+            mediaType="tv"
+            releaseDate={show.first_air_date}
+            todayIso={todayIso}
+            backdropUrl={backdropUrl}
+            trailerKey={trailer?.key}
+            sharePath={`/tv/${show.id}`}
+          />
+        ) : (
+          <TvEpisodeSelector
+            tvId={show.id}
+            showName={show.name}
+            posterPath={show.poster_path}
+            backdropPath={show.backdrop_path}
+            seasons={show.seasons}
+            initialSeason={initialSeason}
+            initialEpisode={initialEpisode}
+            initialSeasonDetails={initialSeasonDetails}
+          />
+        )}
 
         {/* Series Details Card */}
         <section className="grid grid-cols-1 gap-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 md:grid-cols-[220px_1fr]">
@@ -159,6 +182,16 @@ export default async function TvPage({ params, searchParams }: TvPageProps) {
                 mediaTitle={show.name}
                 mediaSubtitle={`${show.number_of_seasons} Seasons`}
                 sharePath={`/tv/${show.id}?s=${initialSeason}&e=${initialEpisode}`}
+              />
+
+              <WatchlistButton
+                tmdbId={show.id}
+                mediaType="tv"
+                title={show.name}
+                posterPath={show.poster_path}
+                backdropPath={show.backdrop_path}
+                releaseDate={show.first_air_date || undefined}
+                voteAverage={show.vote_average}
               />
             </div>
 

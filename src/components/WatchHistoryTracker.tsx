@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { clearBecauseYouWatchedCache } from "@/hooks/useBecauseYouWatched";
 
 interface WatchHistoryTrackerProps {
   tmdbId: number;
@@ -32,6 +33,8 @@ export function WatchHistoryTracker({
 
   useEffect(() => {
     if (!user) return;
+
+    clearBecauseYouWatchedCache();
 
     fetch("/api/history", {
       method: "POST",

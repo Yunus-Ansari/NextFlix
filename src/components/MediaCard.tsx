@@ -1,15 +1,22 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Play, Star, Film, Tv } from "lucide-react";
-import { getMediaDisplayInfo, getTmdbImageUrl } from "@/lib/media";
+import { CalendarClock, Play, Star, Film, Tv } from "lucide-react";
+import {
+  formatReleaseDate,
+  getMediaDisplayInfo,
+  getTmdbImageUrl,
+  isMediaUnreleased,
+} from "@/lib/media";
 import type { MediaItem } from "@/types/tmdb";
 
 interface MediaCardProps {
   item: MediaItem;
+  todayIso?: string;
 }
 
-export function MediaCard({ item }: MediaCardProps) {
-  const { title, year, type } = getMediaDisplayInfo(item);
+export function MediaCard({ item, todayIso }: MediaCardProps) {
+  const { title, year, rawDate, type } = getMediaDisplayInfo(item);
+  const unreleased = isMediaUnreleased(item, todayIso);
   const posterUrl = getTmdbImageUrl(item.poster_path, "w500");
   const href = type === "tv" ? `/tv/${item.id}` : `/movie/${item.id}`;
   const rating = item.vote_average ? item.vote_average.toFixed(1) : "NR";
@@ -17,7 +24,8 @@ export function MediaCard({ item }: MediaCardProps) {
   return (
     <Link
       href={href}
-      className="nf-glass group relative flex flex-col overflow-hidden rounded-3xl transition duration-300 hover:-translate-y-1.5 hover:border-[var(--accent)]/60 hover:shadow-[0_18px_38px_-12px_var(--accent-glow)]"
+      draggable={false}
+      className="nf-glass group relative flex flex-col overflow-hidden rounded-2xl transition duration-300 hover:-translate-y-1.5 hover:border-[var(--accent)]/60 hover:shadow-[0_18px_38px_-12px_var(--accent-glow)]"
     >
       {/* Poster Container */}
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-zinc-800">
@@ -26,6 +34,7 @@ export function MediaCard({ item }: MediaCardProps) {
             src={posterUrl}
             alt={title}
             fill
+            draggable={false}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
             className="object-cover transition duration-500 group-hover:scale-105"
           />
@@ -40,22 +49,43 @@ export function MediaCard({ item }: MediaCardProps) {
           </div>
         )}
 
-        {/* Top Badges */}
-        <div className="absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-2">
-          <span className="rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white backdrop-blur-md">
+        {/* Top Badges — inset 12px from edges so pills never touch rounded card border */}
+        <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between gap-2">
+          <span className="rounded-lg bg-black/75 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white backdrop-blur-md">
             {type === "tv" ? "Series" : "Movie"}
           </span>
-          <span className="flex items-center gap-1 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-amber-400 backdrop-blur-md">
-            <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-            {rating}
-          </span>
+          {rating !== "NR" && (
+            <span className="flex items-center gap-1 rounded-lg bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-amber-400 backdrop-blur-md">
+              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+              {rating}
+            </span>
+          )}
         </div>
 
-        {/* Hover Play Overlay */}
-        <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition duration-300 group-hover:opacity-100">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent)] text-white shadow-lg transition duration-300 group-hover:scale-110">
-            <Play className="ml-0.5 h-5 w-5 fill-white" />
+        {/* Subtle bottom scrim + Upcoming Badge */}
+        <div
+          className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t to-transparent ${
+            unreleased ? "h-16 from-black/80 via-black/30" : "h-12 from-black/45"
+          }`}
+        />
+        {unreleased && (
+          <span className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-[var(--accent)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow">
+            Upcoming
           </span>
+        )}
+
+        {/* Hover Action Overlay */}
+        <div className="absolute inset-0 flex items-center justify-center bg-black/50 p-3 opacity-0 transition duration-300 group-hover:opacity-100">
+          {unreleased ? (
+            <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/25 bg-black/80 px-3 py-1.5 text-[11px] font-semibold text-white shadow-lg backdrop-blur-md">
+              <CalendarClock className="h-3.5 w-3.5 text-[var(--accent)]" />
+              Details Only
+            </span>
+          ) : (
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent)] text-white shadow-lg transition duration-300 group-hover:scale-110">
+              <Play className="ml-0.5 h-5 w-5 fill-white" />
+            </span>
+          )}
         </div>
       </div>
 
@@ -65,7 +95,7 @@ export function MediaCard({ item }: MediaCardProps) {
           {title}
         </h3>
         <div className="mt-1 flex items-center justify-between text-xs text-[var(--text-muted)]">
-          <span>{year}</span>
+          <span>{unreleased ? formatReleaseDate(rawDate) : year}</span>
           <span className="text-[11px] opacity-80">TMDB #{item.id}</span>
         </div>
       </div>

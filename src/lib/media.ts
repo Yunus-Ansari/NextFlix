@@ -120,11 +120,75 @@ export function getMediaDisplayInfo(item: {
 }) {
   const title = item.title || item.name || "Untitled";
   const rawDate = item.release_date || item.first_air_date || "";
-  const year = rawDate ? rawDate.slice(0, 4) : "N/A";
+  const year = rawDate ? rawDate.slice(0, 4) : "TBA";
   const type: "movie" | "tv" =
     item.media_type === "tv" || (!item.title && Boolean(item.name))
       ? "tv"
       : "movie";
 
-  return { title, year, type };
+  return { title, year, rawDate, type };
+}
+
+/**
+ * Returns today's calendar date in YYYY-MM-DD (UTC) so SSR and client
+ * checks stay deterministic across release-date boundaries.
+ */
+export function getTodayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/**
+ * Returns true if a listing item has not been released yet (future release date or missing date).
+ */
+export function isMediaUnreleased(
+  item: { release_date?: string; first_air_date?: string },
+  todayIso: string = getTodayIsoDate()
+): boolean {
+  const rawDate = (item.release_date || item.first_air_date || "").trim();
+  if (!rawDate) return true;
+  return rawDate > todayIso;
+}
+
+/**
+ * Checks full MovieDetails for whether the movie is still unreleased.
+ */
+export function isMovieDetailsUnreleased(
+  movie: { release_date?: string; status?: string },
+  todayIso: string = getTodayIsoDate()
+): boolean {
+  const rawDate = (movie.release_date || "").trim();
+  if (rawDate) return rawDate > todayIso;
+  return movie.status !== "Released";
+}
+
+/**
+ * Checks full TvDetails for whether the series has not premiered yet.
+ */
+export function isTvDetailsUnreleased(
+  show: {
+    first_air_date?: string;
+    status?: string;
+    number_of_episodes?: number;
+  },
+  todayIso: string = getTodayIsoDate()
+): boolean {
+  const rawDate = (show.first_air_date || "").trim();
+  if (rawDate) return rawDate > todayIso;
+  if (show.number_of_episodes && show.number_of_episodes > 0) return false;
+  return show.status !== "Returning Series" && show.status !== "Ended";
+}
+
+/**
+ * Formats an ISO YYYY-MM-DD release date for display (e.g. "Dec 18, 2026").
+ */
+export function formatReleaseDate(rawDate?: string | null): string {
+  if (!rawDate) return "TBA";
+  const parsed = new Date(`${rawDate}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return rawDate;
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(parsed);
 }

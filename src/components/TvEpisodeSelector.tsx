@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import { useHorizontalStrip } from "@/hooks/useHorizontalStrip";
 import {
   getStreamSources,
   getTmdbImageUrl,
@@ -141,8 +142,6 @@ export function TvEpisodeSelector({
   const [browsingSeason, setBrowsingSeason] = useState(initialSeason);
   const [loadingSeason, setLoadingSeason] = useState(false);
   const [mobileSeasonOpen, setMobileSeasonOpen] = useState(false);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
 
   const displaySeasonRef = useRef(displaySeason);
   const browsingSeasonRef = useRef(browsingSeason);
@@ -165,20 +164,17 @@ export function TvEpisodeSelector({
     seasonCacheRef.current = seasonCache;
   }, [seasonCache]);
 
-  const desktopStripRef = useRef<HTMLDivElement>(null);
-  const activeDesktopPillRef = useRef<HTMLButtonElement | null>(null);
-  const dragStateRef = useRef<{
-    isDown: boolean;
-    startX: number;
-    startScrollLeft: number;
-    didDrag: boolean;
-  }>({
-    isDown: false,
-    startX: 0,
-    startScrollLeft: 0,
-    didDrag: false,
-  });
+  const {
+    stripRef: desktopStripRef,
+    canScrollLeft,
+    canScrollRight,
+    updateArrowState: updateDesktopArrowState,
+    onMouseDown: handleDesktopMouseDown,
+    onClickCapture: handleDesktopClickCapture,
+    scrollByDirection: scrollDesktopStrip,
+  } = useHorizontalStrip(orderedSeasons.length);
 
+  const activeDesktopPillRef = useRef<HTMLButtonElement | null>(null);
   const mobileSeasonListRef = useRef<HTMLDivElement>(null);
   const activeMobileSeasonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -203,38 +199,6 @@ export function TvEpisodeSelector({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [mobileSeasonOpen]);
 
-  const updateDesktopArrowState = useCallback(() => {
-    const strip = desktopStripRef.current;
-    if (!strip) return;
-    const maxScroll = strip.scrollWidth - strip.clientWidth;
-    setCanScrollLeft(strip.scrollLeft > 4);
-    setCanScrollRight(maxScroll > 4 && strip.scrollLeft < maxScroll - 4);
-  }, []);
-
-  // Enable mouse-wheel horizontal scrolling and keep arrow states updated on desktop strip
-  useEffect(() => {
-    const strip = desktopStripRef.current;
-    if (!strip) return;
-
-    const rafId = requestAnimationFrame(updateDesktopArrowState);
-
-    function handleWheel(e: WheelEvent) {
-      if (!strip || strip.scrollWidth <= strip.clientWidth) return;
-      if (Math.abs(e.deltaY) >= Math.abs(e.deltaX) && e.deltaY !== 0) {
-        e.preventDefault();
-        strip.scrollLeft += e.deltaY;
-      }
-    }
-
-    strip.addEventListener("wheel", handleWheel, { passive: false });
-    window.addEventListener("resize", updateDesktopArrowState);
-    return () => {
-      cancelAnimationFrame(rafId);
-      strip.removeEventListener("wheel", handleWheel);
-      window.removeEventListener("resize", updateDesktopArrowState);
-    };
-  }, [orderedSeasons.length, updateDesktopArrowState]);
-
   // Center the active season pill horizontally inside the desktop slider only
   useEffect(() => {
     const strip = desktopStripRef.current;
@@ -244,42 +208,7 @@ export function TvEpisodeSelector({
     const targetLeft =
       pill.offsetLeft - strip.clientWidth / 2 + pill.clientWidth / 2;
     strip.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
-  }, [browsingSeason]);
-
-  function handleDesktopMouseDown(e: React.MouseEvent<HTMLDivElement>) {
-    const strip = desktopStripRef.current;
-    if (!strip) return;
-    dragStateRef.current = {
-      isDown: true,
-      startX: e.pageX,
-      startScrollLeft: strip.scrollLeft,
-      didDrag: false,
-    };
-  }
-
-  function handleDesktopMouseMove(e: React.MouseEvent<HTMLDivElement>) {
-    const strip = desktopStripRef.current;
-    const drag = dragStateRef.current;
-    if (!strip || !drag.isDown) return;
-    const dx = e.pageX - drag.startX;
-    if (Math.abs(dx) > 5) {
-      drag.didDrag = true;
-    }
-    if (drag.didDrag) {
-      strip.scrollLeft = drag.startScrollLeft - dx;
-    }
-  }
-
-  function stopDesktopDrag() {
-    dragStateRef.current.isDown = false;
-  }
-
-  function scrollDesktopStrip(direction: -1 | 1) {
-    const strip = desktopStripRef.current;
-    if (!strip) return;
-    const amount = Math.max(220, Math.round(strip.clientWidth * 0.65));
-    strip.scrollBy({ left: direction * amount, behavior: "smooth" });
-  }
+  }, [browsingSeason, desktopStripRef]);
 
   const syncUrl = useCallback((season: number, episode: number) => {
     if (typeof window !== "undefined") {
@@ -509,9 +438,8 @@ export function TvEpisodeSelector({
               ref={desktopStripRef}
               onScroll={updateDesktopArrowState}
               onMouseDown={handleDesktopMouseDown}
-              onMouseMove={handleDesktopMouseMove}
-              onMouseUp={stopDesktopDrag}
-              onMouseLeave={stopDesktopDrag}
+              onClickCapture={handleDesktopClickCapture}
+              onDragStart={(e) => e.preventDefault()}
               className="flex flex-1 cursor-grab select-none items-center gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing"
             >
               {orderedSeasons.map((season) => {
@@ -521,13 +449,7 @@ export function TvEpisodeSelector({
                     key={season.id}
                     ref={isActive ? activeDesktopPillRef : undefined}
                     type="button"
-                    onClick={() => {
-                      if (dragStateRef.current.didDrag) {
-                        dragStateRef.current.didDrag = false;
-                        return;
-                      }
-                      handleSeasonBrowse(season.season_number);
-                    }}
+                    onClick={() => handleSeasonBrowse(season.season_number)}
                     className={`flex min-h-[38px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold transition ${
                       isActive
                         ? "bg-[var(--accent)] text-white shadow-md shadow-[var(--accent-glow)]"
@@ -675,12 +597,12 @@ export function TvEpisodeSelector({
                       </div>
                     )}
 
-                    <div className="absolute top-2 left-2 rounded-md bg-black/75 px-2 py-0.5 text-xs font-bold text-white backdrop-blur-md">
+                    <div className="absolute top-2.5 left-2.5 rounded-lg bg-black/75 px-2 py-0.5 text-xs font-bold text-white backdrop-blur-md">
                       E{ep.episode_number}
                     </div>
 
                     {isPlaying ? (
-                      <div className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-[var(--accent)] px-2 py-0.5 text-[11px] font-semibold text-white shadow">
+                      <div className="absolute right-2.5 bottom-2.5 flex items-center gap-1 rounded-lg bg-[var(--accent)] px-2 py-0.5 text-[11px] font-semibold text-white shadow">
                         <Play className="h-3 w-3 fill-white" />
                         Now Playing
                       </div>

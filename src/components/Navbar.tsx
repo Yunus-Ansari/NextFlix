@@ -100,8 +100,16 @@ export function Navbar({
       }
     }
 
+    function handleOpenSearchEvent() {
+      setSearchOpenRef.current(true);
+    }
+
     window.addEventListener("keydown", handleGlobalKeyDown);
-    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
+    window.addEventListener("nextflix:open-search", handleOpenSearchEvent);
+    return () => {
+      window.removeEventListener("keydown", handleGlobalKeyDown);
+      window.removeEventListener("nextflix:open-search", handleOpenSearchEvent);
+    };
   }, []);
 
   // Lock background scroll and support Escape key when mobile side modal is open
@@ -256,10 +264,10 @@ export function Navbar({
                 onClick={() => setThemeMenuOpen((prev) => !prev)}
                 aria-label="Change theme"
                 title="Change theme"
-                className="flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)]"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] lg:h-auto lg:w-auto lg:px-3.5 lg:py-2"
               >
                 <Palette className="h-4 w-4 text-[var(--accent)]" />
-                <span>Theme</span>
+                <span className="hidden lg:inline">Theme</span>
               </button>
 
               {themeMenuOpen && (
@@ -275,14 +283,14 @@ export function Navbar({
                 type="button"
                 onClick={() => setSearchOpenRef.current(true)}
                 aria-label="Open search modal"
-                className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-sm text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] md:min-h-[38px] md:w-52 lg:w-60"
+                className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-sm text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] md:h-9 md:min-h-[36px] md:w-9 md:justify-center md:px-0 lg:h-auto lg:w-56 lg:justify-between lg:px-4"
               >
                 <span className="flex items-center gap-2 truncate">
                   <Search className="h-4 w-4 shrink-0 text-[var(--accent)]" />
                   <span className="font-medium text-[var(--text-primary)] md:hidden">
                     Search
                   </span>
-                  <span className="hidden truncate md:inline">
+                  <span className="hidden truncate lg:inline">
                     Search titles...
                   </span>
                 </span>
@@ -298,19 +306,22 @@ export function Navbar({
                 {user ? (
                   <Link
                     href="/profile"
-                    className={`flex items-center gap-2 rounded-full border px-2.5 py-1.5 text-xs font-semibold transition ${
+                    title={user.name}
+                    className={`flex items-center gap-2 rounded-full border p-1 text-xs font-semibold transition lg:px-2.5 lg:py-1.5 ${
                       pathname === "/profile"
                         ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]"
                         : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent)]"
                     }`}
                   >
                     <span
-                      className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-white"
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold text-white lg:h-6 lg:w-6"
                       style={{ backgroundColor: user.avatarColor }}
                     >
                       {user.name.slice(0, 1).toUpperCase()}
                     </span>
-                    <span className="max-w-[90px] truncate">{user.name}</span>
+                    <span className="hidden max-w-[90px] truncate lg:inline">
+                      {user.name}
+                    </span>
                   </Link>
                 ) : (
                   <Link
