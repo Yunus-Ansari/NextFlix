@@ -46,8 +46,8 @@ export function AppDownloadPrompt() {
     const detected: DetectedPlatform = /Android/i.test(ua)
       ? "android"
       : !/iPhone|iPad|iPod|Mobile/i.test(ua)
-      ? "desktop"
-      : "other";
+        ? "desktop"
+        : "other";
 
     queueMicrotask(() => setPlatform(detected));
 
