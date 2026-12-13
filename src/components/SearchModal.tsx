@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { getMediaDisplayInfo, getTmdbImageUrl } from "@/lib/media";
 import { triggerNavigationLoader } from "@/components/NavigationProgress";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import type { MediaItem } from "@/types/tmdb";
 
 interface SearchModalProps {
@@ -49,19 +50,18 @@ export function SearchModal({
     }
   });
 
-  // Focus input and lock background scroll while modal is open
+  // Lock background scroll and focus input while modal is open
+  useBodyScrollLock(isOpen);
+
   useEffect(() => {
     if (!isOpen) return;
 
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const focusTimer = setTimeout(() => {
       inputRef.current?.focus();
     }, 10);
 
     return () => {
       clearTimeout(focusTimer);
-      document.body.style.overflow = prevOverflow;
     };
   }, [isOpen]);
 
@@ -277,7 +277,7 @@ export function SearchModal({
         </div>
 
         {/* Modal Results / Recent Searches Body */}
-        <div className="max-h-[65vh] overflow-y-auto p-2">
+        <div className="max-h-[65vh] overflow-y-auto overscroll-contain p-2">
           {!query.trim() ? (
             recentSearches.length > 0 ? (
               <div className="p-2">

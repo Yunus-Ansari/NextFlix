@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { NextFlixLogo } from "@/components/NextFlixLogo";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 const DISMISS_STORAGE_KEY = "nextflix_app_prompt_dismissed";
 const DISMISS_DURATION_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
@@ -37,6 +38,8 @@ export function openAppDownloadPopup() {
 export function AppDownloadPrompt() {
   const [isOpen, setIsOpen] = useState(false);
   const [platform, setPlatform] = useState<DetectedPlatform | null>(null);
+
+  useBodyScrollLock(isOpen && Boolean(platform));
 
   useEffect(() => {
     // Never show inside the Android WebView app or Windows Electron Desktop app

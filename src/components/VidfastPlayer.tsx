@@ -11,6 +11,7 @@ import {
   Server,
 } from "lucide-react";
 import { ShareButton } from "@/components/ShareButton";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import type { StreamSourceId, StreamSourceOption } from "@/lib/media";
 
 const SOURCE_STORAGE_KEY = "nextflix_stream_source";
@@ -66,6 +67,14 @@ export function VidfastPlayer({
   const [loadedFrameKey, setLoadedFrameKey] = useState<string | null>(null);
   const isIframeLoading = loadedFrameKey !== frameKey;
 
+  // Safety fallback: auto-hide the loading overlay after 4s even if a third-party iframe delays onLoad
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setLoadedFrameKey(frameKey);
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [frameKey]);
+
   function handleSelectSource(id: StreamSourceId) {
     onSourceChange?.(id);
     setSelectedSourceId(id);
@@ -76,7 +85,9 @@ export function VidfastPlayer({
     }
   }
 
-  // Allow exiting Theater Mode with the Escape key
+  // Lock background scroll and allow exiting Theater Mode with Escape
+  useBodyScrollLock(isTheater);
+
   useEffect(() => {
     if (!isTheater) return;
     function onKeyDown(e: KeyboardEvent) {

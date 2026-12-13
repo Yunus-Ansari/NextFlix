@@ -10,6 +10,7 @@ import {
   Smartphone,
   X,
 } from "lucide-react";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 export const SHARE_ORIGIN = "https://next-flix-omega.vercel.app";
 
@@ -61,11 +62,10 @@ export function ShareModal({
 
   const shareMessage = `${shareText}\nWatch here: ${shareUrl}`;
 
+  useBodyScrollLock(isOpen);
+
   useEffect(() => {
     if (!isOpen) return;
-
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
 
     function handleEsc(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
@@ -73,7 +73,6 @@ export function ShareModal({
 
     window.addEventListener("keydown", handleEsc);
     return () => {
-      document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", handleEsc);
     };
   }, [isOpen, onClose]);

@@ -24,6 +24,7 @@ import { triggerNavigationLoader } from "@/components/NavigationProgress";
 import { SearchModal } from "@/components/SearchModal";
 import { ThemePicker } from "@/components/ThemePicker";
 import { THEME_OPTIONS, useTheme } from "@/components/ThemeProvider";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 interface NavbarProps {
   activeType?: "all" | "movie" | "tv";
@@ -103,19 +104,17 @@ export function Navbar({
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
   }, []);
 
-  // Lock body scroll and support Escape key when mobile side modal is open
+  // Lock background scroll and support Escape key when mobile side modal is open
+  useBodyScrollLock(mobileMenuOpen);
+
   useEffect(() => {
     if (!mobileMenuOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
     function handleEsc(e: KeyboardEvent) {
       if (e.key === "Escape") setMobileMenuOpen(false);
     }
     window.addEventListener("keydown", handleEsc);
 
     return () => {
-      document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", handleEsc);
     };
   }, [mobileMenuOpen]);
@@ -363,7 +362,7 @@ export function Navbar({
           onClick={(e) => e.stopPropagation()}
         >
           <div
-            className={`flex-1 ${
+            className={`flex-1 overscroll-contain ${
               mobileMenuView === "themes"
                 ? "overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 : "overflow-hidden"
