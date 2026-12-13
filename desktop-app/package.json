@@ -1,0 +1,23 @@
+{
+  "name": "nextflix-desktop",
+  "version": "1.0.0",
+  "description": "NextFlix Windows Desktop WebView App",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.yunus.nextflix",
+    "productName": "NextFlix",
+    "win": {
+      "target": "portable",
+      "icon": "icon.png"
+    }
+  }
+}

@@ -1,10 +1,21 @@
-// Client-safe helpers for building Vidfast embed URLs and TMDB image URLs.
-// You can edit VIDFAST_BASE_URL in .env if the domain ever changes.
+// Client-safe helpers for building Vidfast & CineSrc embed URLs and TMDB image URLs.
+// You can edit base URLs in .env if any domain ever changes.
 
 const VIDFAST_BASE_URL =
   process.env.NEXT_PUBLIC_VIDFAST_BASE_URL || "https://vidfast.vc";
 
+const CINESRC_BASE_URL =
+  process.env.NEXT_PUBLIC_CINESRC_BASE_URL || "https://cinesrc.st";
+
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
+
+export type StreamSourceId = "vidfast" | "cinesrc";
+
+export interface StreamSourceOption {
+  id: StreamSourceId;
+  label: string;
+  url: string;
+}
 
 /**
  * Builds the Vidfast iframe URL for a movie.
@@ -24,6 +35,66 @@ export function getTvEmbedUrl(
   episode: number | string = 1
 ): string {
   return `${VIDFAST_BASE_URL}/tv/${tmdbId}/${season}/${episode}`;
+}
+
+/**
+ * Builds the CineSrc iframe URL for a movie.
+ * Example: https://cinesrc.st/embed/movie/550
+ */
+export function getCineSrcMovieEmbedUrl(tmdbId: number | string): string {
+  return `${CINESRC_BASE_URL}/embed/movie/${tmdbId}`;
+}
+
+/**
+ * Builds the CineSrc iframe URL for a TV series episode.
+ * Example: https://cinesrc.st/embed/tv/95396?s=1&e=1
+ */
+export function getCineSrcTvEmbedUrl(
+  tmdbId: number | string,
+  season: number | string = 1,
+  episode: number | string = 1
+): string {
+  return `${CINESRC_BASE_URL}/embed/tv/${tmdbId}?s=${season}&e=${episode}`;
+}
+
+/**
+ * Returns both VidFast and CineSrc embed sources for a movie or TV episode.
+ */
+export function getStreamSources(params: {
+  mediaType: "movie" | "tv";
+  tmdbId: number | string;
+  season?: number | string;
+  episode?: number | string;
+}): StreamSourceOption[] {
+  const { mediaType, tmdbId, season = 1, episode = 1 } = params;
+
+  if (mediaType === "tv") {
+    return [
+      {
+        id: "vidfast",
+        label: "VidFast",
+        url: getTvEmbedUrl(tmdbId, season, episode),
+      },
+      {
+        id: "cinesrc",
+        label: "CineSrc",
+        url: getCineSrcTvEmbedUrl(tmdbId, season, episode),
+      },
+    ];
+  }
+
+  return [
+    {
+      id: "vidfast",
+      label: "VidFast",
+      url: getMovieEmbedUrl(tmdbId),
+    },
+    {
+      id: "cinesrc",
+      label: "CineSrc",
+      url: getCineSrcMovieEmbedUrl(tmdbId),
+    },
+  ];
 }
 
 /**

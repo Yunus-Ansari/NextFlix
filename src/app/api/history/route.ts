@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
     await WatchHistory.findOneAndUpdate(
       { userId: user.id, tmdbId, mediaType },
       { $set: updateDoc },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: "after" }
     );
 
     return NextResponse.json({ recorded: true });

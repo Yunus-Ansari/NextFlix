@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { AppDownloadPrompt } from "@/components/AppDownloadPrompt";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Footer } from "@/components/Footer";
 import { NavigationProgress } from "@/components/NavigationProgress";
@@ -47,6 +48,7 @@ export default function RootLayout({
             </Suspense>
             <div className="flex-1">{children}</div>
             <Footer />
+            <AppDownloadPrompt />
           </AuthProvider>
         </ThemeProvider>
         <SpeedInsights />

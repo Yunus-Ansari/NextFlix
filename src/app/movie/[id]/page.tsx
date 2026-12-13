@@ -7,7 +7,7 @@ import { VidfastPlayer } from "@/components/VidfastPlayer";
 import { MediaExtras } from "@/components/MediaExtras";
 import { ShareButton } from "@/components/ShareButton";
 import { WatchHistoryTracker } from "@/components/WatchHistoryTracker";
-import { getMovieEmbedUrl, getTmdbImageUrl } from "@/lib/media";
+import { getMovieEmbedUrl, getStreamSources, getTmdbImageUrl } from "@/lib/media";
 import { getMovieDetails } from "@/lib/tmdb";
 
 interface MoviePageProps {
@@ -24,8 +24,12 @@ export default async function MoviePage({ params }: MoviePageProps) {
     notFound();
   }
 
-  // Exact Vidfast movie URL: https://vidfast.vc/movie/{id}
+  // Build VidFast + CineSrc embed URLs for this movie
   const embedUrl = getMovieEmbedUrl(movie.id);
+  const sources = getStreamSources({
+    mediaType: "movie",
+    tmdbId: movie.id,
+  });
   const backdropUrl = getTmdbImageUrl(movie.backdrop_path, "w1280");
   const posterUrl = getTmdbImageUrl(movie.poster_path, "w500");
 
@@ -74,9 +78,10 @@ export default async function MoviePage({ params }: MoviePageProps) {
           Back to Browse
         </Link>
 
-        {/* Embedded Vidfast Movie Player */}
+        {/* Embedded Stream Movie Player */}
         <VidfastPlayer
           embedUrl={embedUrl}
+          sources={sources}
           title={movie.title}
           subtitle={movie.tagline || `Movie · ${releaseYear}`}
           shareTitle={movie.title}

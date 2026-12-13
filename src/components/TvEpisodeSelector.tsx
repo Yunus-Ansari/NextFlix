@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import {
   ChevronLeft,
@@ -11,7 +11,11 @@ import {
   Star,
   Tv,
 } from "lucide-react";
-import { getTmdbImageUrl, getTvEmbedUrl } from "@/lib/media";
+import {
+  getStreamSources,
+  getTmdbImageUrl,
+  getTvEmbedUrl,
+} from "@/lib/media";
 import { VidfastPlayer } from "@/components/VidfastPlayer";
 import { WatchHistoryTracker } from "@/components/WatchHistoryTracker";
 import type { SeasonDetails, SeasonSummary } from "@/types/tmdb";
@@ -27,6 +31,73 @@ interface TvEpisodeSelectorProps {
   initialSeasonDetails: SeasonDetails | null;
 }
 
+function parsePositiveInt(value: unknown): number | null {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 ? n : null;
+}
+
+/**
+ * Extracts { season, episode } from VidFast / CineSrc postMessage payloads
+ * when the user advances episodes using controls inside the iframe.
+ */
+function extractEpisodeFromMessage(
+  rawData: unknown,
+  tvId: number
+): { season: number; episode: number } | null {
+  let payload = rawData;
+  if (typeof payload === "string") {
+    try {
+      payload = JSON.parse(payload);
+    } catch {
+      return null;
+    }
+  }
+
+  if (!payload || typeof payload !== "object") return null;
+  const obj = payload as Record<string, unknown>;
+  const nested =
+    obj.data && typeof obj.data === "object"
+      ? (obj.data as Record<string, unknown>)
+      : null;
+
+  // Format 1: MEDIA_DATA keyed by TMDB ID (e.g. VidFast: { type: "MEDIA_DATA", data: { "95396": { last_season_watched, last_episode_watched } } })
+  if (nested) {
+    const mediaEntry =
+      (nested[String(tvId)] as Record<string, unknown> | undefined) ??
+      (nested[`tv_${tvId}`] as Record<string, unknown> | undefined);
+    if (mediaEntry && typeof mediaEntry === "object") {
+      const s = parsePositiveInt(
+        mediaEntry.last_season_watched ?? mediaEntry.season
+      );
+      const e = parsePositiveInt(
+        mediaEntry.last_episode_watched ?? mediaEntry.episode
+      );
+      if (s !== null && e !== null && e >= 1) return { season: s, episode: e };
+    }
+  }
+
+  // Format 2: PLAYER_EVENT or episodeChange with direct or nested season/episode
+  const candidate = nested ?? obj;
+  const s = parsePositiveInt(
+    candidate.season ??
+      candidate.seasonNumber ??
+      candidate.last_season_watched ??
+      obj.season
+  );
+  const e = parsePositiveInt(
+    candidate.episode ??
+      candidate.episodeNumber ??
+      candidate.last_episode_watched ??
+      obj.episode
+  );
+
+  if (s !== null && e !== null && e >= 1) {
+    return { season: s, episode: e };
+  }
+
+  return null;
+}
+
 export function TvEpisodeSelector({
   tvId,
   showName,
@@ -37,7 +108,6 @@ export function TvEpisodeSelector({
   initialEpisode,
   initialSeasonDetails,
 }: TvEpisodeSelectorProps) {
-  // Sort regular seasons first (1, 2, 3...) and put Specials (season 0) at the end
   const orderedSeasons = useMemo(() => {
     const regular = seasons
       .filter((s) => s.season_number > 0)
@@ -46,11 +116,15 @@ export function TvEpisodeSelector({
     return [...regular, ...specials];
   }, [seasons]);
 
-  const [selectedSeason, setSelectedSeason] = useState(initialSeason);
-  const [selectedEpisode, setSelectedEpisode] = useState(initialEpisode);
+  // playerSeason/playerEpisode drive the iframe src (changed by outside clicks).
+  // displaySeason/displayEpisode drive the header, episode highlight, URL, and history
+  // so internal iframe "Next" clicks sync the UI without reloading the iframe.
+  const [playerSeason, setPlayerSeason] = useState(initialSeason);
+  const [playerEpisode, setPlayerEpisode] = useState(initialEpisode);
+  const [displaySeason, setDisplaySeason] = useState(initialSeason);
+  const [displayEpisode, setDisplayEpisode] = useState(initialEpisode);
   const [loadingSeason, setLoadingSeason] = useState(false);
 
-  // Cache loaded seasons so switching back and forth doesn't refetch
   const [seasonCache, setSeasonCache] = useState<Record<number, SeasonDetails>>(
     () =>
       initialSeasonDetails
@@ -58,54 +132,96 @@ export function TvEpisodeSelector({
         : {}
   );
 
-  const currentSeasonDetails = seasonCache[selectedSeason];
-  const episodes = currentSeasonDetails?.episodes ?? [];
-  const activeEpisodeObj = episodes.find(
-    (ep) => ep.episode_number === selectedEpisode
-  );
+  const seasonCacheRef = useRef(seasonCache);
+  useEffect(() => {
+    seasonCacheRef.current = seasonCache;
+  }, [seasonCache]);
 
-  // Build the exact Vidfast TV embed URL: https://vidfast.vc/tv/{id}/{season}/{episode}
-  const embedUrl = getTvEmbedUrl(tvId, selectedSeason, selectedEpisode);
-
-  function syncUrl(season: number, episode: number) {
+  const syncUrl = useCallback((season: number, episode: number) => {
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       url.searchParams.set("s", String(season));
       url.searchParams.set("e", String(episode));
       window.history.replaceState({}, "", url.toString());
     }
-  }
+  }, []);
+
+  const ensureSeasonLoaded = useCallback(
+    async (seasonNumber: number) => {
+      if (seasonCacheRef.current[seasonNumber]) return;
+      setLoadingSeason(true);
+      try {
+        const res = await fetch(`/api/tmdb/tv/${tvId}/season/${seasonNumber}`);
+        if (!res.ok) throw new Error("Failed to fetch season");
+        const data: SeasonDetails = await res.json();
+        setSeasonCache((prev) => ({ ...prev, [seasonNumber]: data }));
+      } catch (error) {
+        console.error("Error loading season:", error);
+      } finally {
+        setLoadingSeason(false);
+      }
+    },
+    [tvId]
+  );
+
+  // Listen for episode changes emitted by VidFast / CineSrc inside the iframe
+  useEffect(() => {
+    function handleEmbedMessage(event: MessageEvent) {
+      const origin = (event.origin || "").toLowerCase();
+      if (!origin.includes("vidfast") && !origin.includes("cinesrc")) {
+        return;
+      }
+
+      const parsed = extractEpisodeFromMessage(event.data, tvId);
+      if (!parsed) return;
+
+      setDisplaySeason((prevSeason) => {
+        if (prevSeason !== parsed.season) {
+          void ensureSeasonLoaded(parsed.season);
+        }
+        return parsed.season;
+      });
+      setDisplayEpisode(parsed.episode);
+      syncUrl(parsed.season, parsed.episode);
+    }
+
+    window.addEventListener("message", handleEmbedMessage);
+    return () => window.removeEventListener("message", handleEmbedMessage);
+  }, [tvId, ensureSeasonLoaded, syncUrl]);
+
+  const currentSeasonDetails = seasonCache[displaySeason];
+  const episodes = currentSeasonDetails?.episodes ?? [];
+  const activeEpisodeObj = episodes.find(
+    (ep) => ep.episode_number === displayEpisode
+  );
+
+  const embedUrl = getTvEmbedUrl(tvId, playerSeason, playerEpisode);
+  const sources = getStreamSources({
+    mediaType: "tv",
+    tmdbId: tvId,
+    season: playerSeason,
+    episode: playerEpisode,
+  });
 
   async function handleSeasonChange(seasonNumber: number, targetEpisode = 1) {
-    setSelectedSeason(seasonNumber);
-    setSelectedEpisode(targetEpisode);
+    setPlayerSeason(seasonNumber);
+    setPlayerEpisode(targetEpisode);
+    setDisplaySeason(seasonNumber);
+    setDisplayEpisode(targetEpisode);
     syncUrl(seasonNumber, targetEpisode);
-
-    if (seasonCache[seasonNumber]) {
-      return;
-    }
-
-    setLoadingSeason(true);
-    try {
-      const res = await fetch(`/api/tmdb/tv/${tvId}/season/${seasonNumber}`);
-      if (!res.ok) throw new Error("Failed to fetch season");
-      const data: SeasonDetails = await res.json();
-      setSeasonCache((prev) => ({ ...prev, [seasonNumber]: data }));
-    } catch (error) {
-      console.error("Error loading season:", error);
-    } finally {
-      setLoadingSeason(false);
-    }
+    await ensureSeasonLoaded(seasonNumber);
   }
 
   function handleEpisodeSelect(episodeNumber: number) {
-    setSelectedEpisode(episodeNumber);
-    syncUrl(selectedSeason, episodeNumber);
+    setPlayerSeason(displaySeason);
+    setPlayerEpisode(episodeNumber);
+    setDisplayEpisode(episodeNumber);
+    syncUrl(displaySeason, episodeNumber);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   const currentEpisodeIndex = episodes.findIndex(
-    (ep) => ep.episode_number === selectedEpisode
+    (ep) => ep.episode_number === displayEpisode
   );
   const hasPrev = currentEpisodeIndex > 0;
   const hasNext =
@@ -120,25 +236,30 @@ export function TvEpisodeSelector({
         title={showName}
         posterPath={posterPath}
         backdropPath={backdropPath}
-        season={selectedSeason}
-        episode={selectedEpisode}
+        season={displaySeason}
+        episode={displayEpisode}
         episodeTitle={activeEpisodeObj?.name}
       />
 
-      {/* Embedded Vidfast Player */}
+      {/* Embedded Stream Player */}
       <VidfastPlayer
         embedUrl={embedUrl}
-        title={`${showName} — S${selectedSeason} E${selectedEpisode}`}
+        sources={sources}
+        onSourceChange={() => {
+          setPlayerSeason(displaySeason);
+          setPlayerEpisode(displayEpisode);
+        }}
+        title={`${showName} — S${displaySeason} E${displayEpisode}`}
         subtitle={
           activeEpisodeObj
             ? activeEpisodeObj.name
-            : `Season ${selectedSeason}, Episode ${selectedEpisode}`
+            : `Season ${displaySeason}, Episode ${displayEpisode}`
         }
         shareTitle={showName}
-        shareSubtitle={`S${selectedSeason} E${selectedEpisode}${
+        shareSubtitle={`S${displaySeason} E${displayEpisode}${
           activeEpisodeObj?.name ? ` · ${activeEpisodeObj.name}` : ""
         }`}
-        sharePath={`/tv/${tvId}?s=${selectedSeason}&e=${selectedEpisode}`}
+        sharePath={`/tv/${tvId}?s=${displaySeason}&e=${displayEpisode}`}
       />
 
       {/* Quick Episode Navigation + Season Selector */}
@@ -188,7 +309,7 @@ export function TvEpisodeSelector({
         {/* Season Tabs */}
         <div className="mt-4 flex flex-wrap gap-2">
           {orderedSeasons.map((season) => {
-            const isActive = season.season_number === selectedSeason;
+            const isActive = season.season_number === displaySeason;
             return (
               <button
                 key={season.id}
@@ -216,7 +337,7 @@ export function TvEpisodeSelector({
           <div className="mt-5 space-y-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-[var(--accent)]">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Loading Season {selectedSeason} episodes...
+              Loading Season {displaySeason} episodes...
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
               {Array.from({ length: 6 }).map((_, idx) => (
@@ -234,7 +355,7 @@ export function TvEpisodeSelector({
         ) : (
           <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {episodes.map((ep) => {
-              const isPlaying = ep.episode_number === selectedEpisode;
+              const isPlaying = ep.episode_number === displayEpisode;
               const stillUrl = getTmdbImageUrl(ep.still_path, "w500");
 
               return (

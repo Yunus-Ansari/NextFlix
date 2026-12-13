@@ -1,13 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { Heart, Share2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Download, Heart, Share2 } from "lucide-react";
+import {
+  isRunningInsideNativeApp,
+  openAppDownloadPopup,
+} from "@/components/AppDownloadPrompt";
 import { NextFlixLogo } from "@/components/NextFlixLogo";
 import { ShareModal } from "@/components/ShareModal";
 
 export function Footer() {
   const [modalOpen, setModalOpen] = useState(false);
+  const [showGetApp, setShowGetApp] = useState(false);
+
+  useEffect(() => {
+    if (!isRunningInsideNativeApp()) {
+      queueMicrotask(() => setShowGetApp(true));
+    }
+  }, []);
 
   return (
     <>
@@ -26,7 +37,7 @@ export function Footer() {
             <span>by Yunus</span>
           </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-medium text-[var(--text-muted)] sm:gap-5">
+          <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-[var(--text-muted)] sm:gap-4">
             <Link href="/" className="transition hover:text-[var(--text-primary)]">
               Discover
             </Link>
@@ -42,6 +53,17 @@ export function Footer() {
             >
               Series
             </Link>
+
+            {showGetApp && (
+              <button
+                type="button"
+                onClick={openAppDownloadPopup}
+                className="flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] active:scale-95"
+              >
+                <Download className="h-3.5 w-3.5 text-[var(--accent)]" />
+                <span>Get App</span>
+              </button>
+            )}
 
             <button
               type="button"

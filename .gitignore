@@ -22,6 +22,14 @@ yarn-error.log*
 # env files (keep secrets out of git)
 .env*
 
+# Android & Desktop WebView build artifacts
+/android-app/.gradle/
+/android-app/build/
+/android-app/app/build/
+/android-app/local.properties
+/desktop-app/node_modules/
+/desktop-app/dist/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

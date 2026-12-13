@@ -8,12 +8,20 @@ import {
   Minimize2,
   PlayCircle,
   RefreshCw,
+  Server,
 } from "lucide-react";
 import { ShareButton } from "@/components/ShareButton";
+import type { StreamSourceId, StreamSourceOption } from "@/lib/media";
+
+const SOURCE_STORAGE_KEY = "nextflix_stream_source";
 
 interface VidfastPlayerProps {
-  /** Full Vidfast iframe URL, e.g. https://vidfast.vc/movie/550 or https://vidfast.vc/tv/95396/1/1 */
+  /** Primary embed URL fallback */
   embedUrl: string;
+  /** Optional list of alternative stream sources (e.g. VidFast + CineSrc) */
+  sources?: StreamSourceOption[];
+  /** Optional callback fired before switching stream source */
+  onSourceChange?: (id: StreamSourceId) => void;
   title: string;
   subtitle?: string;
   shareTitle?: string;
@@ -23,18 +31,50 @@ interface VidfastPlayerProps {
 
 export function VidfastPlayer({
   embedUrl,
+  sources,
+  onSourceChange,
   title,
   subtitle,
   shareTitle,
   shareSubtitle,
   sharePath,
 }: VidfastPlayerProps) {
-  // Changing reloadKey forces React to remount the iframe if the user clicks Reload
   const [reloadKey, setReloadKey] = useState(0);
   const [isTheater, setIsTheater] = useState(false);
-  const frameKey = `${embedUrl}-${reloadKey}`;
+  const [selectedSourceId, setSelectedSourceId] =
+    useState<StreamSourceId>("vidfast");
+
+  // Restore saved stream source preference on client mount without hydration mismatch
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(
+        SOURCE_STORAGE_KEY
+      ) as StreamSourceId | null;
+      if (saved === "vidfast" || saved === "cinesrc") {
+        queueMicrotask(() => setSelectedSourceId(saved));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const activeSource =
+    sources?.find((s) => s.id === selectedSourceId) ?? sources?.[0];
+  const activeUrl = activeSource?.url ?? embedUrl;
+
+  const frameKey = `${activeUrl}-${reloadKey}`;
   const [loadedFrameKey, setLoadedFrameKey] = useState<string | null>(null);
   const isIframeLoading = loadedFrameKey !== frameKey;
+
+  function handleSelectSource(id: StreamSourceId) {
+    onSourceChange?.(id);
+    setSelectedSourceId(id);
+    try {
+      window.localStorage.setItem(SOURCE_STORAGE_KEY, id);
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   // Allow exiting Theater Mode with the Escape key
   useEffect(() => {
@@ -55,7 +95,7 @@ export function VidfastPlayer({
       }
     >
       {/* Player Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 sm:py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 sm:py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <PlayCircle className="h-5 w-5 shrink-0 text-[var(--accent)]" />
           <div className="min-w-0">
@@ -70,10 +110,33 @@ export function VidfastPlayer({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <code className="hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] text-[var(--text-muted)] lg:inline-block">
-            {embedUrl}
-          </code>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Stream Source Switcher: VidFast / CineSrc */}
+          {sources && sources.length > 1 && (
+            <div className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1">
+              <span className="hidden items-center gap-1 px-2 text-[11px] font-semibold text-[var(--text-muted)] sm:flex">
+                <Server className="h-3 w-3 text-[var(--accent)]" />
+                Source
+              </span>
+              {sources.map((src) => {
+                const isActive = (activeSource?.id ?? "vidfast") === src.id;
+                return (
+                  <button
+                    key={src.id}
+                    type="button"
+                    onClick={() => handleSelectSource(src.id)}
+                    className={`min-h-[32px] cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                      isActive
+                        ? "bg-[var(--accent)] text-white shadow-sm"
+                        : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {src.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <button
             type="button"
@@ -112,7 +175,7 @@ export function VidfastPlayer({
           />
 
           <a
-            href={embedUrl}
+            href={activeUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--accent-soft)] px-3 py-2 text-xs font-medium text-[var(--accent-text)] transition hover:opacity-90 sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
@@ -123,7 +186,7 @@ export function VidfastPlayer({
         </div>
       </div>
 
-      {/* Responsive 16:9 Vidfast Iframe Container */}
+      {/* Responsive 16:9 Stream Iframe Container */}
       <div
         className={
           isTheater
@@ -140,7 +203,7 @@ export function VidfastPlayer({
         >
           <iframe
             key={frameKey}
-            src={embedUrl}
+            src={activeUrl}
             title={title}
             width="100%"
             height="100%"
@@ -155,7 +218,7 @@ export function VidfastPlayer({
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/80 backdrop-blur-xs">
               <Loader2 className="h-9 w-9 animate-spin text-[var(--accent)]" />
               <p className="text-xs font-semibold text-zinc-200 sm:text-sm">
-                Loading stream player...
+                Loading {activeSource?.label || "stream"} player...
               </p>
             </div>
           )}
