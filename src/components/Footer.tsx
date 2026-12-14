@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Download, Heart, Share2 } from "lucide-react";
 import {
@@ -11,6 +12,7 @@ import { NextFlixLogo } from "@/components/NextFlixLogo";
 import { ShareModal } from "@/components/ShareModal";
 
 export function Footer() {
+  const pathname = usePathname();
   const [modalOpen, setModalOpen] = useState(false);
   const [showGetApp, setShowGetApp] = useState(false);
 
@@ -19,6 +21,11 @@ export function Footer() {
       queueMicrotask(() => setShowGetApp(true));
     }
   }, []);
+
+  // Focused Watch pages omit the bulky site footer cleanly
+  if (pathname?.endsWith("/watch")) {
+    return null;
+  }
 
   return (
     <>
@@ -100,7 +107,7 @@ export function Footer() {
               <span>by Yunus</span>
             </p>
             <p className="text-[11px]">
-              Metadata by TMDB · Streaming via VidFast &amp; CineSrc
+              Metadata by TMDB · Streaming via VidFast, CineSrc, Vidora &amp; VixSrc
             </p>
           </div>
         </div>

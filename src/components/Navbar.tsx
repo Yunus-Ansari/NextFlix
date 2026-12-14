@@ -2,25 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Compass,
-  Film,
-  Heart,
-  History,
-  LogIn,
-  Menu,
-  Palette,
-  Search,
-  Tv,
-  UserPlus,
-  X,
-} from "lucide-react";
+import { Film, History, LogIn, Palette, Search, Tv, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { NextFlixLogo } from "@/components/NextFlixLogo";
 import { triggerNavigationLoader } from "@/components/NavigationProgress";
+import { NextFlixLogo } from "@/components/NextFlixLogo";
 import { SearchModal } from "@/components/SearchModal";
 import { ThemePicker } from "@/components/ThemePicker";
 import { THEME_OPTIONS, useTheme } from "@/components/ThemeProvider";
@@ -36,6 +22,8 @@ interface NavbarProps {
   /** Controlled modal open state when triggered from BrowseClient */
   externalSearchOpen?: boolean;
   onExternalSearchOpenChange?: (open: boolean) => void;
+  /** Hide top navbar on mobile (< md) for focused Watch pages */
+  hideOnMobile?: boolean;
 }
 
 export function Navbar({
@@ -45,6 +33,7 @@ export function Navbar({
   onApplySearchToPage,
   externalSearchOpen,
   onExternalSearchOpenChange,
+  hideOnMobile = false,
 }: NavbarProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -55,10 +44,7 @@ export function Navbar({
 
   const [internalOpen, setInternalOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [mobileMenuView, setMobileMenuView] = useState<"main" | "themes">(
-    "main"
-  );
+  const [mobileThemeOpen, setMobileThemeOpen] = useState(false);
   const themeMenuRef = useRef<HTMLDivElement>(null);
 
   const isSearchOpen =
@@ -78,7 +64,7 @@ export function Navbar({
     };
   }, [onExternalSearchOpenChange]);
 
-  // Global keyboard shortcuts (Ctrl+K, Cmd+K, or "/" outside inputs)
+  // Global keyboard shortcuts (Ctrl+K, Cmd+K, or "/" outside inputs) + bottom-nav search trigger
   useEffect(() => {
     function handleGlobalKeyDown(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
@@ -112,22 +98,19 @@ export function Navbar({
     };
   }, []);
 
-  // Lock background scroll and support Escape key when mobile side modal is open
-  useBodyScrollLock(mobileMenuOpen);
+  // Lock background scroll & close mobile theme sheet with Escape
+  useBodyScrollLock(mobileThemeOpen);
 
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    if (!mobileThemeOpen) return;
     function handleEsc(e: KeyboardEvent) {
-      if (e.key === "Escape") setMobileMenuOpen(false);
+      if (e.key === "Escape") setMobileThemeOpen(false);
     }
     window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [mobileThemeOpen]);
 
-    return () => {
-      window.removeEventListener("keydown", handleEsc);
-    };
-  }, [mobileMenuOpen]);
-
-  // Close desktop theme menu when clicking outside
+  // Close desktop theme popover on outside click
   useEffect(() => {
     if (!themeMenuOpen) return;
     function handleOutsideClick(e: MouseEvent | TouchEvent) {
@@ -139,20 +122,16 @@ export function Navbar({
       }
     }
     document.addEventListener("mousedown", handleOutsideClick);
-    document.addEventListener("touchstart", handleOutsideClick);
+    document.addEventListener("touchstart", handleOutsideClick, {
+      passive: true,
+    });
     return () => {
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("touchstart", handleOutsideClick);
     };
   }, [themeMenuOpen]);
 
-  function closeMobileMenu() {
-    setMobileMenuOpen(false);
-    setMobileMenuView("main");
-  }
-
   function handleTypeNav(type: "all" | "movie" | "tv") {
-    closeMobileMenu();
     if (onTypeSelect) {
       onTypeSelect(type);
       return;
@@ -161,45 +140,20 @@ export function Navbar({
     router.push(type === "all" ? "/" : `/?type=${type}`);
   }
 
-  const navItems: Array<{
-    id: "all" | "movie" | "tv";
-    label: string;
-    subtitle: string;
-    icon: typeof Compass;
-  }> = [
-    {
-      id: "all",
-      label: "Discover",
-      subtitle: "Trending movies & series",
-      icon: Compass,
-    },
-    {
-      id: "movie",
-      label: "Movies",
-      subtitle: "Explore cinema & films",
-      icon: Film,
-    },
-    {
-      id: "tv",
-      label: "TV Series",
-      subtitle: "Shows, seasons & episodes",
-      icon: Tv,
-    },
-  ];
-
   const isHomeRoute = pathname === "/";
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-nav)] backdrop-blur-xl">
+      <header
+        className={`sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-nav)] backdrop-blur-xl ${
+          hideOnMobile ? "hidden md:block" : ""
+        }`}
+      >
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           {/* Brand Logo */}
           <Link
             href="/"
-            onClick={() => {
-              closeMobileMenu();
-              onTypeSelect?.("all");
-            }}
+            onClick={() => onTypeSelect?.("all")}
             className="shrink-0 transition hover:opacity-90"
           >
             <NextFlixLogo />
@@ -277,19 +231,16 @@ export function Navbar({
               )}
             </div>
 
-            {/* Header Search Button (only shown when page doesn't have a search bar) */}
+            {/* Desktop Header Search Button (mobile already has Search in MobileBottomNav) */}
             {showSearchButton && (
               <button
                 type="button"
                 onClick={() => setSearchOpenRef.current(true)}
                 aria-label="Open search modal"
-                className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-sm text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] md:h-9 md:min-h-[36px] md:w-9 md:justify-center md:px-0 lg:h-auto lg:w-56 lg:justify-between lg:px-4"
+                className="hidden min-h-[36px] cursor-pointer items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] md:flex md:h-9 md:w-9 md:px-0 lg:h-auto lg:w-56 lg:justify-between lg:px-4"
               >
                 <span className="flex items-center gap-2 truncate">
                   <Search className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-                  <span className="font-medium text-[var(--text-primary)] md:hidden">
-                    Search
-                  </span>
                   <span className="hidden truncate lg:inline">
                     Search titles...
                   </span>
@@ -300,314 +251,101 @@ export function Navbar({
               </button>
             )}
 
-            {/* Desktop Auth / Profile Button */}
-            {!authLoading && (
-              <div className="hidden items-center gap-2 md:flex">
-                {user ? (
-                  <Link
-                    href="/profile"
-                    title={user.name}
-                    className={`flex items-center gap-2 rounded-full border p-1 text-xs font-semibold transition lg:px-2.5 lg:py-1.5 ${
-                      pathname === "/profile"
-                        ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]"
-                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent)]"
-                    }`}
-                  >
-                    <span
-                      className="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold text-white lg:h-6 lg:w-6"
-                      style={{ backgroundColor: user.avatarColor }}
-                    >
-                      {user.name.slice(0, 1).toUpperCase()}
-                    </span>
-                    <span className="hidden max-w-[90px] truncate lg:inline">
-                      {user.name}
-                    </span>
-                  </Link>
-                ) : (
-                  <Link
-                    href="/login"
-                    className="flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-white shadow-[0_6px_20px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)]"
-                  >
-                    <LogIn className="h-3.5 w-3.5" />
-                    Sign In
-                  </Link>
-                )}
-              </div>
-            )}
-
-            {/* Mobile Side Menu Button */}
+            {/* Mobile 2-Tap Header: Direct Theme Trigger + Profile/Sign-In (replaces heavy Side Menu) */}
             <button
               type="button"
-              onClick={() => {
-                setMobileMenuView("main");
-                setMobileMenuOpen(true);
-              }}
-              aria-label="Open navigation menu"
-              aria-expanded={mobileMenuOpen}
-              className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)] transition active:scale-95 hover:border-[var(--accent)] md:hidden"
+              onClick={() => setMobileThemeOpen(true)}
+              aria-label="Change theme"
+              className="flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 transition active:scale-95 hover:border-[var(--accent)] md:hidden"
             >
-              <Menu className="h-5 w-5 text-[var(--accent)]" />
-              <span>Menu</span>
+              <Palette className="h-4 w-4 text-[var(--accent)]" />
+              <span className="flex items-center -space-x-1">
+                <span
+                  className="h-3 w-3 rounded-full border border-white/25"
+                  style={{ backgroundColor: currentTheme.bgPreview }}
+                />
+                <span
+                  className="h-3 w-3 rounded-full border border-white/25"
+                  style={{ backgroundColor: currentTheme.swatch }}
+                />
+              </span>
             </button>
+
+            {/* Auth / Profile Pill (Shared responsive: clean avatar or Sign In) */}
+            {!authLoading &&
+              (user ? (
+                <Link
+                  href="/profile"
+                  title={user.name}
+                  onClick={() => triggerNavigationLoader()}
+                  className={`flex h-10 items-center gap-2 rounded-full border p-1 pr-2.5 text-xs font-semibold transition active:scale-95 md:h-auto lg:px-2.5 lg:py-1.5 ${
+                    pathname === "/profile"
+                      ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent)]"
+                  }`}
+                >
+                  <span
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold text-white md:h-6 md:w-6"
+                    style={{ backgroundColor: user.avatarColor }}
+                  >
+                    {user.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="max-w-[72px] truncate md:hidden lg:inline lg:max-w-[90px]">
+                    {user.name.split(" ")[0]}
+                  </span>
+                </Link>
+              ) : (
+                <Link
+                  href="/login"
+                  onClick={() => triggerNavigationLoader()}
+                  className="flex h-10 items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 text-xs font-bold text-white shadow-[0_6px_20px_-6px_var(--accent-glow)] transition active:scale-95 hover:bg-[var(--accent-hover)] md:h-auto md:px-4 md:py-2"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>Sign In</span>
+                </Link>
+              ))}
           </div>
         </div>
       </header>
 
-      {/* Smooth Animated Mobile Slide-Over Side Modal (no scrollbar) */}
-      <div
-        className={`fixed inset-0 z-50 flex justify-end transition-all duration-300 ease-out md:hidden ${
-          mobileMenuOpen
-            ? "visible bg-black/65 opacity-100 backdrop-blur-sm"
-            : "pointer-events-none invisible bg-black/0 opacity-0"
-        }`}
-        onClick={closeMobileMenu}
-        role="dialog"
-        aria-modal="true"
-        aria-hidden={!mobileMenuOpen}
-        aria-label="Mobile navigation menu"
-      >
-        <aside
-          className={`flex h-full w-[290px] max-w-[85vw] flex-col justify-between border-l border-[var(--border-subtle)] bg-[var(--bg-app)]/95 p-5 shadow-2xl backdrop-blur-xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            mobileMenuOpen ? "translate-x-0" : "translate-x-full"
-          }`}
-          onClick={(e) => e.stopPropagation()}
+      {/* Lazy Mobile Theme Bottom Sheet (only mounted when open — zero off-screen GPU cost) */}
+      {mobileThemeOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Choose theme"
+          onClick={() => setMobileThemeOpen(false)}
+          className="fixed inset-0 z-50 flex items-end bg-black/75 backdrop-blur-xs md:hidden"
         >
           <div
-            className={`flex-1 overscroll-contain ${
-              mobileMenuView === "themes"
-                ? "overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                : "overflow-hidden"
-            }`}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full rounded-t-[28px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl"
           >
-            {/* Side Modal Header */}
-            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
-              {mobileMenuView === "themes" ? (
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuView("main")}
-                  className="flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-xs font-bold text-[var(--text-primary)] transition hover:border-[var(--accent)]"
-                >
-                  <ChevronLeft className="h-4 w-4 text-[var(--accent)]" />
-                  <span>Back</span>
-                </button>
-              ) : (
-                <NextFlixLogo />
-              )}
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-subtle)]" />
 
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Palette className="h-4 w-4 text-[var(--accent)]" />
+                <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                  Appearance
+                </h2>
+              </div>
               <button
                 type="button"
-                onClick={closeMobileMenu}
-                aria-label="Close menu"
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] transition active:scale-95 hover:border-[var(--accent)]"
+                onClick={() => setMobileThemeOpen(false)}
+                aria-label="Close theme picker"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--text-muted)]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {mobileMenuView === "themes" ? (
-              <div className="mt-5">
-                <ThemePicker onSelect={closeMobileMenu} />
-              </div>
-            ) : (
-              <>
-                {/* Browse Navigation Section */}
-                <div className="mt-5 space-y-1.5">
-                  <p className="px-1 pb-1 text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
-                    Browse
-                  </p>
-
-                  {navItems.map((item) => {
-                    const Icon = item.icon;
-                    const isActive =
-                      isHomeRoute &&
-                      (item.id === "all"
-                        ? activeType === "all" || !activeType
-                        : activeType === item.id);
-
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleTypeNav(item.id)}
-                        className={`group flex min-h-[48px] w-full cursor-pointer items-center justify-between rounded-2xl border px-3 py-2 text-left transition active:scale-[0.98] ${
-                          isActive
-                            ? "border-[var(--accent)]/40 bg-[var(--accent-soft)]"
-                            : "border-transparent hover:bg-[var(--bg-surface)]"
-                        }`}
-                      >
-                        <span className="flex items-center gap-3">
-                          <span
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
-                              isActive
-                                ? "bg-[var(--accent)] text-white"
-                                : "bg-[var(--bg-surface)] text-[var(--text-muted)]"
-                            }`}
-                          >
-                            <Icon className="h-4 w-4" />
-                          </span>
-                          <span className="text-sm font-bold text-[var(--text-primary)]">
-                            {item.label}
-                          </span>
-                        </span>
-
-                        <ChevronRight
-                          className={`h-4 w-4 shrink-0 ${
-                            isActive
-                              ? "text-[var(--accent)]"
-                              : "text-[var(--text-muted)]"
-                          }`}
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Account & History Section (no Sign Out button here) */}
-                <div className="mt-5 space-y-1.5 border-t border-[var(--border-subtle)] pt-4">
-                  <p className="px-1 pb-1 text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
-                    Account
-                  </p>
-
-                  {user ? (
-                    <>
-                      <Link
-                        href="/profile"
-                        onClick={closeMobileMenu}
-                        className={`flex min-h-[48px] items-center justify-between rounded-2xl border px-3 py-2 transition ${
-                          pathname === "/profile"
-                            ? "border-[var(--accent)]/40 bg-[var(--accent-soft)]"
-                            : "border-transparent hover:bg-[var(--bg-surface)]"
-                        }`}
-                      >
-                        <span className="flex items-center gap-3">
-                          <span
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold text-white"
-                            style={{ backgroundColor: user.avatarColor }}
-                          >
-                            {user.name.slice(0, 1).toUpperCase()}
-                          </span>
-                          <span className="truncate text-sm font-bold text-[var(--text-primary)]">
-                            {user.name}
-                          </span>
-                        </span>
-                        <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
-                      </Link>
-
-                      <Link
-                        href="/history"
-                        onClick={closeMobileMenu}
-                        className={`flex min-h-[48px] items-center justify-between rounded-2xl border px-3 py-2 transition ${
-                          pathname === "/history"
-                            ? "border-[var(--accent)]/40 bg-[var(--accent-soft)]"
-                            : "border-transparent hover:bg-[var(--bg-surface)]"
-                        }`}
-                      >
-                        <span className="flex items-center gap-3">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-[var(--accent)]">
-                            <History className="h-4 w-4" />
-                          </span>
-                          <span className="text-sm font-bold text-[var(--text-primary)]">
-                            Watch History
-                          </span>
-                        </span>
-                        <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
-                      </Link>
-                    </>
-                  ) : (
-                    <div className="space-y-2">
-                      <div className="grid grid-cols-2 gap-2">
-                        <Link
-                          href="/login"
-                          onClick={closeMobileMenu}
-                          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl bg-[var(--accent)] px-3 py-2 text-xs font-bold text-white transition active:scale-95"
-                        >
-                          <LogIn className="h-3.5 w-3.5" />
-                          Sign In
-                        </Link>
-                        <Link
-                          href="/signup"
-                          onClick={closeMobileMenu}
-                          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition active:scale-95"
-                        >
-                          <UserPlus className="h-3.5 w-3.5 text-[var(--accent)]" />
-                          Sign Up
-                        </Link>
-                      </div>
-
-                      <Link
-                        href="/history"
-                        onClick={closeMobileMenu}
-                        className={`flex min-h-[46px] items-center justify-between rounded-2xl border px-3 py-2 transition ${
-                          pathname === "/history"
-                            ? "border-[var(--accent)]/40 bg-[var(--accent-soft)]"
-                            : "border-transparent hover:bg-[var(--bg-surface)]"
-                        }`}
-                      >
-                        <span className="flex items-center gap-3">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-[var(--accent)]">
-                            <History className="h-4 w-4" />
-                          </span>
-                          <span className="text-sm font-bold text-[var(--text-primary)]">
-                            Watch History
-                          </span>
-                        </span>
-                        <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
-                      </Link>
-                    </div>
-                  )}
-                </div>
-
-                {/* Compact Single-Row Theme Trigger */}
-                <div className="mt-5 border-t border-[var(--border-subtle)] pt-4">
-                  <button
-                    type="button"
-                    onClick={() => setMobileMenuView("themes")}
-                    className="flex min-h-[50px] w-full cursor-pointer items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 px-3 py-2 text-left transition active:scale-[0.98] hover:border-[var(--accent)]"
-                  >
-                    <span className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
-                        <Palette className="h-4 w-4" />
-                      </span>
-                      <span>
-                        <span className="block text-sm font-bold text-[var(--text-primary)]">
-                          Theme
-                        </span>
-                        <span className="block text-xs text-[var(--text-muted)]">
-                          {currentTheme.label} ·{" "}
-                          {currentTheme.mode === "light" ? "Light" : "Dark"}
-                        </span>
-                      </span>
-                    </span>
-
-                    <span className="flex items-center gap-2">
-                      <span className="flex items-center -space-x-1">
-                        <span
-                          className="h-3.5 w-3.5 rounded-full border border-white/25"
-                          style={{ backgroundColor: currentTheme.bgPreview }}
-                        />
-                        <span
-                          className="h-3.5 w-3.5 rounded-full border border-white/25"
-                          style={{ backgroundColor: currentTheme.swatch }}
-                        />
-                      </span>
-                      <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
-                    </span>
-                  </button>
-                </div>
-              </>
-            )}
+            <div className="max-h-[60vh] overflow-y-auto overscroll-contain pr-0.5">
+              <ThemePicker onSelect={() => setMobileThemeOpen(false)} />
+            </div>
           </div>
-
-          {/* Drawer Footer */}
-          <div className="mt-4 border-t border-[var(--border-subtle)] pt-3 text-center text-xs text-[var(--text-muted)]">
-            <span className="inline-flex items-center gap-1">
-              Made with{" "}
-              <Heart className="h-3.5 w-3.5 fill-[var(--accent)] text-[var(--accent)]" />{" "}
-              by Yunus
-            </span>
-          </div>
-        </aside>
-      </div>
+        </div>
+      )}
 
       <SearchModal
         isOpen={isSearchOpen}

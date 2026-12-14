@@ -4,6 +4,7 @@
 
 import { getTodayIsoDate, isMediaUnreleased } from "@/lib/media";
 import type {
+  CuratedCollectionData,
   Genre,
   MediaItem,
   MediaType,
@@ -11,6 +12,7 @@ import type {
   PagedResponse,
   SeasonDetails,
   TvDetails,
+  VideoItem,
 } from "@/types/tmdb";
 
 const TMDB_API_BASE = "https://api.themoviedb.org/3";
@@ -464,4 +466,251 @@ export async function getRecommendations(
       media_type: item.media_type ?? type,
     }))
     .slice(0, 12);
+}
+
+/**
+ * Fetches the best YouTube trailer or teaser key for a movie or TV series (24h cached).
+ */
+export async function getMediaTrailerKey(
+  type: MediaType,
+  id: string | number
+): Promise<string | null> {
+  const data = await tmdbFetch<{ results: VideoItem[] }>(
+    `/${type}/${id}/videos`,
+    { language: "en-US" },
+    86400
+  );
+
+  const yt = (data.results || []).filter((v) => v.site === "YouTube" && v.key);
+  const picked =
+    yt.find((v) => v.type === "Trailer" && v.official) ||
+    yt.find((v) => v.type === "Trailer") ||
+    yt.find((v) => v.type === "Teaser");
+
+  return picked?.key ?? null;
+}
+
+const DEVS_CHOICE_PICKS: Array<{ type: MediaType; id: number }> = [
+  { type: "tv", id: 1396 }, // Breaking Bad
+  { type: "movie", id: 157336 }, // Interstellar
+  { type: "tv", id: 70523 }, // Dark
+  { type: "movie", id: 27205 }, // Inception
+  { type: "tv", id: 95396 }, // Severance
+  { type: "movie", id: 324857 }, // Spider-Man: Into the Spider-Verse
+  { type: "tv", id: 100088 }, // The Last of Us
+  { type: "movie", id: 693134 }, // Dune: Part Two
+  { type: "tv", id: 66732 }, // Stranger Things
+  { type: "movie", id: 550 }, // Fight Club
+  { type: "tv", id: 46648 }, // True Detective
+  { type: "movie", id: 496243 }, // Parasite
+];
+
+/**
+ * Strips heavy text/nested fields before serializing curated shelf items to Client Components.
+ */
+function compactMediaItem(item: MediaItem, forcedType?: MediaType): MediaItem {
+  return {
+    id: item.id,
+    media_type: forcedType ?? item.media_type,
+    title: item.title,
+    name: item.name,
+    poster_path: item.poster_path,
+    backdrop_path: item.backdrop_path,
+    overview: "",
+    release_date: item.release_date,
+    first_air_date: item.first_air_date,
+    vote_average: item.vote_average,
+    vote_count: item.vote_count,
+    popularity: item.popularity,
+    genre_ids: item.genre_ids,
+  };
+}
+
+interface UniverseFetchConfig {
+  movieParams?: Record<string, string | number | undefined>;
+  tvParams?: Record<string, string | number | undefined>;
+  todayIso: string;
+  limit?: number;
+}
+
+async function fetchUniverseShelf({
+  movieParams,
+  tvParams,
+  todayIso,
+  limit = 16,
+}: UniverseFetchConfig): Promise<MediaItem[]> {
+  const [moviesRes, tvRes] = await Promise.all([
+    movieParams
+      ? tmdbFetch<PagedResponse<MediaItem>>(
+          "/discover/movie",
+          {
+            language: "en-US",
+            include_adult: "false",
+            sort_by: "popularity.desc",
+            "primary_release_date.lte": todayIso,
+            page: 1,
+            ...movieParams,
+          },
+          21600
+        ).catch(() => ({ results: [] as MediaItem[] }))
+      : Promise.resolve({ results: [] as MediaItem[] }),
+    tvParams
+      ? tmdbFetch<PagedResponse<MediaItem>>(
+          "/discover/tv",
+          {
+            language: "en-US",
+            include_adult: "false",
+            sort_by: "popularity.desc",
+            "first_air_date.lte": todayIso,
+            page: 1,
+            ...tvParams,
+          },
+          21600
+        ).catch(() => ({ results: [] as MediaItem[] }))
+      : Promise.resolve({ results: [] as MediaItem[] }),
+  ]);
+
+  const seen = new Set<string>();
+  const combined: MediaItem[] = [];
+
+  for (const [list, mediaType] of [
+    [moviesRes.results, "movie"] as const,
+    [tvRes.results, "tv"] as const,
+  ]) {
+    for (const item of list) {
+      if (!item.poster_path || isMediaUnreleased(item, todayIso)) continue;
+      const key = `${mediaType}:${item.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      combined.push(compactMediaItem(item, mediaType));
+    }
+  }
+
+  combined.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+  return combined.slice(0, limit);
+}
+
+async function fetchDevsChoiceItems(todayIso: string): Promise<MediaItem[]> {
+  const results = await Promise.all(
+    DEVS_CHOICE_PICKS.map(({ type, id }) =>
+      tmdbFetch<MediaItem>(`/${type}/${id}`, { language: "en-US" }, 86400)
+        .then((item) => compactMediaItem(item, type))
+        .catch(() => null)
+    )
+  );
+
+  return results.filter(
+    (item): item is MediaItem =>
+      Boolean(item && item.poster_path && !isMediaUnreleased(item, todayIso))
+  );
+}
+
+async function fetchWalkingDeadItems(todayIso: string): Promise<MediaItem[]> {
+  const data = await tmdbFetch<PagedResponse<MediaItem>>(
+    "/search/tv",
+    { query: "Walking Dead", language: "en-US", include_adult: "false", page: 1 },
+    21600
+  ).catch(() => ({ results: [] as MediaItem[] }));
+
+  return data.results
+    .filter(
+      (item) =>
+        Boolean(item.poster_path) &&
+        (item.name || "").toLowerCase().includes("walking dead") &&
+        (item.vote_count ?? 0) >= 20 &&
+        !isMediaUnreleased(item, todayIso)
+    )
+    .sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
+    .slice(0, 12)
+    .map((item) => compactMediaItem(item, "tv"));
+}
+
+/**
+ * Fetches curated franchise & highlight collections (Dev's Choice, Marvel, DC,
+ * The Walking Dead, Star Wars & Lucasfilm, Anime Hits) with long server caching.
+ */
+export async function getCuratedCollections(): Promise<CuratedCollectionData[]> {
+  const todayIso = getTodayIsoDate();
+
+  const [devsChoice, marvel, dc, walkingDead, starWars, anime] =
+    await Promise.all([
+      fetchDevsChoiceItems(todayIso),
+      fetchUniverseShelf({
+        movieParams: { with_companies: "420", "vote_count.gte": 300 },
+        tvParams: { with_companies: "420|13252", "vote_count.gte": 60 },
+        todayIso,
+      }),
+      fetchUniverseShelf({
+        movieParams: {
+          with_companies: "429|9993|128064|184898",
+          "vote_count.gte": 300,
+        },
+        tvParams: {
+          with_companies: "429|9993|184898",
+          "vote_count.gte": 120,
+        },
+        todayIso,
+      }),
+      fetchWalkingDeadItems(todayIso),
+      fetchUniverseShelf({
+        movieParams: { with_companies: "1", "vote_count.gte": 200 },
+        tvParams: { with_companies: "1", "vote_count.gte": 50 },
+        todayIso,
+      }),
+      fetchUniverseShelf({
+        movieParams: {
+          with_genres: "16",
+          with_original_language: "ja",
+          "vote_count.gte": 600,
+        },
+        tvParams: {
+          with_genres: "16",
+          with_original_language: "ja",
+          "first_air_date.gte": "2013-01-01",
+          "vote_count.gte": 350,
+        },
+        todayIso,
+      }),
+    ]);
+
+  return [
+    {
+      id: "devs-choice",
+      title: "Dev's Choice",
+      subtitle: "Handpicked all-time essentials & binge-worthy favorites",
+      badge: "Spotlight Pick",
+      highlighted: true,
+      items: devsChoice,
+    },
+    {
+      id: "marvel",
+      title: "Marvel Universe",
+      subtitle: "MCU blockbusters, multiverse sagas & Marvel series",
+      items: marvel,
+    },
+    {
+      id: "dc",
+      title: "DC Universe",
+      subtitle: "Gotham, Metropolis & DC legends",
+      items: dc,
+    },
+    {
+      id: "walking-dead",
+      title: "The Walking Dead Universe",
+      subtitle: "Every chapter of the apocalypse",
+      items: walkingDead,
+    },
+    {
+      id: "star-wars",
+      title: "Star Wars & Lucasfilm",
+      subtitle: "A galaxy far, far away & iconic adventures",
+      items: starWars,
+    },
+    {
+      id: "anime",
+      title: "Anime Essentials",
+      subtitle: "Top-rated Japanese series & animated features",
+      items: anime,
+    },
+  ];
 }

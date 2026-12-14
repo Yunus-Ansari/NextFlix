@@ -111,7 +111,7 @@ export function PopularLanguagesRow({
   } = useHorizontalStrip(POPULAR_LANGUAGES.length);
 
   return (
-    <section className="my-8">
+    <section className="nf-shelf-perf my-8">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
           <Globe className="h-5 w-5 text-[var(--accent)]" />
@@ -212,7 +212,7 @@ export function PopularGenresRow({
   if (genres.length === 0) return null;
 
   return (
-    <section className="my-8">
+    <section className="nf-shelf-perf my-8">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
           <Clapperboard className="h-5 w-5 text-[var(--accent)]" />
@@ -305,7 +305,7 @@ export function PopularPlatformsRow({
   } = useHorizontalStrip(STREAMING_PLATFORMS.length);
 
   return (
-    <section className="my-8">
+    <section className="nf-shelf-perf my-8">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
           <MonitorPlay className="h-5 w-5 text-[var(--accent)]" />

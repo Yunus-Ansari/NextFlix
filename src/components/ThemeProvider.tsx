@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import type { VidoraThemeColors } from "@/lib/media";
 
 export type ThemeId =
   | "rose"
@@ -20,6 +21,18 @@ export interface ThemeOption {
   bgPreview: string;
   mode: "dark" | "light";
 }
+
+export const THEME_PLAYER_COLORS: Record<ThemeId, VidoraThemeColors> = {
+  rose: { primaryColor: "f43f5e", secondaryColor: "3f3f4e", iconColor: "f8fafc" },
+  ocean: { primaryColor: "3b82f6", secondaryColor: "334155", iconColor: "f1f5f9" },
+  emerald: { primaryColor: "10b981", secondaryColor: "2d4a40", iconColor: "ecfdf5" },
+  violet: { primaryColor: "a855f7", secondaryColor: "443866", iconColor: "f5f3ff" },
+  amber: { primaryColor: "f59e0b", secondaryColor: "4d4233", iconColor: "fefce8" },
+  light: { primaryColor: "e11d48", secondaryColor: "4b5563", iconColor: "fff1f2" },
+  "sky-light": { primaryColor: "2563eb", secondaryColor: "475569", iconColor: "eff6ff" },
+  "sage-light": { primaryColor: "059669", secondaryColor: "4b635b", iconColor: "ecfdf5" },
+  "lavender-light": { primaryColor: "7c3aed", secondaryColor: "5b5370", iconColor: "f5f3ff" },
+};
 
 export const DARK_THEMES: ThemeOption[] = [
   { id: "rose", label: "Obsidian Crimson", swatch: "#f43f5e", bgPreview: "#07070b", mode: "dark" },

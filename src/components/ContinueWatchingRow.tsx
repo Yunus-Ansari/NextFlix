@@ -85,8 +85,8 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
         {items.map((item) => {
           const isTv = item.mediaType === "tv";
           const href = isTv
-            ? `/tv/${item.tmdbId}?s=${item.season ?? 1}&e=${item.episode ?? 1}`
-            : `/movie/${item.tmdbId}`;
+            ? `/tv/${item.tmdbId}/watch?s=${item.season ?? 1}&e=${item.episode ?? 1}`
+            : `/movie/${item.tmdbId}/watch`;
           const imageUrl =
             getTmdbImageUrl(item.backdropPath, "w780") ||
             getTmdbImageUrl(item.posterPath, "w500");

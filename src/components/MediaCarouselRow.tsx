@@ -17,6 +17,8 @@ interface MediaCarouselRowProps {
   actionLabel?: string;
   mobileActionLabel?: string;
   onAction?: () => void;
+  highlighted?: boolean;
+  badgeText?: string;
 }
 
 /**
@@ -34,6 +36,8 @@ export function MediaCarouselRow({
   actionLabel,
   mobileActionLabel,
   onAction,
+  highlighted = false,
+  badgeText,
 }: MediaCarouselRowProps) {
   const {
     stripRef,
@@ -48,7 +52,13 @@ export function MediaCarouselRow({
   if (items.length === 0) return null;
 
   return (
-    <section className="my-8">
+    <section
+      className={
+        highlighted
+          ? "nf-shelf-perf relative my-8 overflow-hidden rounded-[28px] border border-[var(--accent)]/35 bg-gradient-to-br from-[var(--accent-soft)] via-[var(--bg-surface)]/80 to-transparent p-4 shadow-[0_20px_50px_-24px_var(--accent-glow)] sm:p-6"
+          : "nf-shelf-perf my-8"
+      }
+    >
       <div className="mb-4 flex items-start justify-between gap-3 sm:items-center">
         <div className="min-w-0">
           {eyebrow && (
@@ -57,10 +67,17 @@ export function MediaCarouselRow({
               <span>{eyebrow}</span>
             </p>
           )}
-          <h2 className="flex items-center gap-2 text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
-            {!eyebrow && icon}
-            <span className="truncate">{title}</span>
-          </h2>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="flex items-center gap-2 text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
+              {!eyebrow && icon}
+              <span className="truncate">{title}</span>
+            </h2>
+            {badgeText && (
+              <span className="inline-flex shrink-0 items-center rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-[0_4px_14px_-2px_var(--accent-glow)]">
+                {badgeText}
+              </span>
+            )}
+          </div>
           {subtitle && (
             <p className="mt-0.5 text-xs text-[var(--text-muted)]">
               {subtitle}

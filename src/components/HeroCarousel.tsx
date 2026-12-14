@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -10,6 +10,8 @@ import {
   Play,
   Sparkles,
   Star,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { WatchlistButton } from "@/components/WatchlistButton";
 import {
@@ -41,11 +43,29 @@ export function HeroCarousel({
   const [isDragging, setIsDragging] = useState(false);
   const [lastDirection, setLastDirection] = useState<-1 | 1>(1);
   const [paused, setPaused] = useState(false);
+  const [isDesktopViewport, setIsDesktopViewport] = useState(false);
+  const [isDesktopHeroVisible, setIsDesktopHeroVisible] = useState(true);
+  const [trailerMuted, setTrailerMuted] = useState(true);
+  const [infoHovered, setInfoHovered] = useState(false);
+  const [trailerFocusedKey, setTrailerFocusedKey] = useState<string | null>(
+    null
+  );
+  const [trailerState, setTrailerState] = useState<{
+    slideKey: string;
+    key: string | null;
+    ready: boolean;
+  } | null>(null);
 
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(
     null
   );
   const deckContainerRef = useRef<HTMLDivElement>(null);
+  const desktopHeroRef = useRef<HTMLDivElement>(null);
+  const trailerIframeRef = useRef<HTMLIFrameElement>(null);
+  const trailerRevealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+  const trailerCacheRef = useRef<Map<string, string | null>>(new Map());
 
   const count = slides.length;
   const safeDesktopIndex = count > 0 ? desktopIndex % count : 0;
@@ -70,14 +90,206 @@ export function HeroCarousel({
     return () => deck.removeEventListener("touchmove", onNativeTouchMove);
   }, []);
 
-  // Auto-rotate desktop spotlight every 6.5s when not hovered
+  // Detect desktop viewport (>= 640px) so mobile never loads heavy YouTube trailer iframes
   useEffect(() => {
-    if (count <= 1 || paused) return;
+    const mq = window.matchMedia("(min-width: 640px)");
+    const update = () => setIsDesktopViewport(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  // Pause desktop trailer preview whenever scrolled out of view or browser tab is hidden
+  useEffect(() => {
+    if (!isDesktopViewport) return;
+    const el = desktopHeroRef.current;
+    if (!el) return;
+
+    let inViewport = true;
+    const syncVisibility = () => {
+      setIsDesktopHeroVisible(inViewport && !document.hidden);
+    };
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        inViewport = entry.isIntersecting;
+        syncVisibility();
+      },
+      { threshold: 0.35 }
+    );
+    observer.observe(el);
+    document.addEventListener("visibilitychange", syncVisibility);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", syncVisibility);
+    };
+  }, [isDesktopViewport]);
+
+  const activeDesktopSlide = count > 0 ? slides[safeDesktopIndex] : undefined;
+  const activeSlideKey = activeDesktopSlide
+    ? `${getMediaDisplayInfo(activeDesktopSlide).type}-${activeDesktopSlide.id}`
+    : "";
+  const activeTrailerKey =
+    isDesktopViewport &&
+    isDesktopHeroVisible &&
+    !loading &&
+    trailerState?.slideKey === activeSlideKey
+      ? trailerState.key
+      : null;
+  const isTrailerVisible = Boolean(activeTrailerKey && trailerState?.ready);
+  const isTrailerFocused =
+    isTrailerVisible && trailerFocusedKey === activeSlideKey && !infoHovered;
+
+  // Auto-rotate desktop spotlight every 6.5s only when no trailer is currently playing
+  useEffect(() => {
+    if (count <= 1 || paused || activeTrailerKey) return;
     const timer = setInterval(() => {
+      setTrailerMuted(true);
       setDesktopIndex((prev) => (prev + 1) % count);
     }, 6500);
     return () => clearInterval(timer);
-  }, [count, paused]);
+  }, [activeTrailerKey, count, paused]);
+
+  // Lazy-fetch only the active desktop slide's trailer key after 1.5s dwell
+  useEffect(() => {
+    if (
+      !isDesktopViewport ||
+      !isDesktopHeroVisible ||
+      loading ||
+      !activeDesktopSlide ||
+      !activeSlideKey
+    ) {
+      return;
+    }
+
+    const slideType = getMediaDisplayInfo(activeDesktopSlide).type;
+    const slideId = activeDesktopSlide.id;
+    let cancelled = false;
+
+    const timer = setTimeout(() => {
+      const cached = trailerCacheRef.current.get(activeSlideKey);
+      if (cached !== undefined) {
+        if (!cancelled) {
+          setTrailerState({ slideKey: activeSlideKey, key: cached, ready: false });
+        }
+        return;
+      }
+
+      fetch(`/api/tmdb/trailer?type=${slideType}&id=${slideId}`)
+        .then((res) => (res.ok ? res.json() : { key: null }))
+        .then((data: { key?: string | null }) => {
+          const k = data?.key ?? null;
+          trailerCacheRef.current.set(activeSlideKey, k);
+          if (!cancelled) {
+            setTrailerState({ slideKey: activeSlideKey, key: k, ready: false });
+          }
+        })
+        .catch(() => {});
+    }, 1500);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    activeDesktopSlide,
+    activeSlideKey,
+    isDesktopHeroVisible,
+    isDesktopViewport,
+    loading,
+  ]);
+
+  const handleToggleMute = useCallback(() => {
+    const nextMuted = !trailerMuted;
+    setTrailerMuted(nextMuted);
+
+    const win = trailerIframeRef.current?.contentWindow;
+    if (!win) return;
+    try {
+      win.postMessage(
+        JSON.stringify({
+          event: "command",
+          func: nextMuted ? "mute" : "unMute",
+          args: [],
+        }),
+        "*"
+      );
+      if (!nextMuted) {
+        win.postMessage(
+          JSON.stringify({
+            event: "command",
+            func: "setVolume",
+            args: [100],
+          }),
+          "*"
+        );
+      }
+    } catch {
+      // Ignore cross-origin postMessage errors
+    }
+  }, [trailerMuted]);
+
+  // Listen to YouTube player state to keep Mute icon synced and advance slide when trailer finishes
+  useEffect(() => {
+    function handleYoutubeMessage(event: MessageEvent) {
+      const origin = (event.origin || "").toLowerCase();
+      if (
+        !origin.includes("youtube.com") &&
+        !origin.includes("youtube-nocookie.com")
+      ) {
+        return;
+      }
+
+      let payload = event.data;
+      if (typeof payload === "string") {
+        try {
+          payload = JSON.parse(payload);
+        } catch {
+          return;
+        }
+      }
+      if (!payload || typeof payload !== "object") return;
+
+      const data = payload as {
+        event?: string;
+        info?: number | { muted?: boolean; playerState?: number };
+      };
+
+      if (data.event === "infoDelivery" && data.info && typeof data.info === "object") {
+        if (typeof data.info.muted === "boolean") {
+          setTrailerMuted(data.info.muted);
+        }
+        if (data.info.playerState === 0 && count > 1) {
+          setTrailerMuted(true);
+          setDesktopIndex((prev) => (prev + 1) % count);
+        }
+      } else if (data.event === "onStateChange" && data.info === 0 && count > 1) {
+        setTrailerMuted(true);
+        setDesktopIndex((prev) => (prev + 1) % count);
+      }
+    }
+
+    window.addEventListener("message", handleYoutubeMessage);
+    return () => window.removeEventListener("message", handleYoutubeMessage);
+  }, [count]);
+
+  // Delay revealing the trailer ~2.2s after load so YouTube hides its initial title/control bar
+  useEffect(() => {
+    return () => {
+      if (trailerRevealTimerRef.current) {
+        clearTimeout(trailerRevealTimerRef.current);
+      }
+    };
+  }, [activeSlideKey]);
+
+  // After ~5.5 seconds of watching the trailer, shrink left info and clear backdrop gradients (Hotstar style)
+  useEffect(() => {
+    if (!isTrailerVisible || !activeSlideKey) return;
+    const timer = setTimeout(() => {
+      setTrailerFocusedKey(activeSlideKey);
+    }, 5500);
+    return () => clearTimeout(timer);
+  }, [activeSlideKey, isTrailerVisible]);
 
   if (count === 0) return null;
 
@@ -122,17 +334,15 @@ export function HeroCarousel({
     setIsDragging(false);
   }
 
-  const activeDesktopSlide = slides[safeDesktopIndex];
-  const desktopInfo = getMediaDisplayInfo(activeDesktopSlide);
-  const desktopUnreleased = isMediaUnreleased(activeDesktopSlide, todayIso);
-  const desktopBackdrop = getTmdbImageUrl(
-    activeDesktopSlide.backdrop_path,
-    "w1280"
-  );
+  const desktopSlide = activeDesktopSlide!;
+  const desktopInfo = getMediaDisplayInfo(desktopSlide);
+  const desktopUnreleased = isMediaUnreleased(desktopSlide, todayIso);
+  const desktopBackdrop = getTmdbImageUrl(desktopSlide.backdrop_path, "w1280");
   const desktopHref =
     desktopInfo.type === "tv"
-      ? `/tv/${activeDesktopSlide.id}`
-      : `/movie/${activeDesktopSlide.id}`;
+      ? `/tv/${desktopSlide.id}`
+      : `/movie/${desktopSlide.id}`;
+  const desktopWatchHref = `${desktopHref}/watch`;
 
   return (
     <section className="mb-6 sm:mb-8">
@@ -157,6 +367,7 @@ export function HeroCarousel({
               getTmdbImageUrl(slide.backdrop_path, "w780");
             const href =
               info.type === "tv" ? `/tv/${slide.id}` : `/movie/${slide.id}`;
+            const watchHref = `${href}/watch`;
 
             const dragProgress = Math.min(1, Math.abs(dragDx) / 140);
             const isFront = offset === 0;
@@ -245,7 +456,7 @@ export function HeroCarousel({
                   <div className="mt-3.5 flex items-center gap-2.5">
                     {!unreleased ? (
                       <Link
-                        href={href}
+                        href={watchHref}
                         className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-white shadow-[0_10px_24px_-6px_var(--accent-glow)] transition active:scale-[0.98]"
                       >
                         <Play className="h-4 w-4 fill-white" />
@@ -312,11 +523,12 @@ export function HeroCarousel({
         )}
       </div>
 
-      {/* ================= DESKTOP: Hotstar-Style Wide Spotlight + Bottom-Right Thumbnails ================= */}
+      {/* ================= DESKTOP: Hotstar-Style Wide Spotlight + Live Muted Trailer Backdrop ================= */}
       <div
+        ref={desktopHeroRef}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
-        className="relative hidden h-[420px] overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-zinc-900 shadow-2xl sm:block md:h-[470px]"
+        className="relative hidden min-h-[450px] overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-zinc-900 shadow-2xl sm:block md:h-[500px]"
       >
         {desktopBackdrop && (
           <Image
@@ -325,14 +537,86 @@ export function HeroCarousel({
             fill
             priority
             sizes="100vw"
-            className={`object-cover object-center transition duration-500 ${
-              loading ? "scale-[1.01] opacity-50" : "opacity-100"
+            className={`object-cover object-center transition duration-700 ${
+              loading
+                ? "scale-[1.01] opacity-50"
+                : isTrailerVisible
+                ? "opacity-0"
+                : "opacity-100"
             }`}
           />
         )}
 
-        <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/60 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-black/15" />
+        {/* Lazy Muted YouTube Backdrop Preview (upper-biased 16:9 framing avoids cutting faces at top) */}
+        {activeTrailerKey && (
+          <div
+            className={`pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-700 ${
+              isTrailerVisible ? "opacity-100" : "opacity-0"
+            }`}
+          >
+            <iframe
+              ref={trailerIframeRef}
+              key={`${activeSlideKey}-${activeTrailerKey}`}
+              src={`https://www.youtube.com/embed/${activeTrailerKey}?enablejsapi=1&autoplay=1&mute=1&controls=0&disablekb=1&fs=0&cc_load_policy=0&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3`}
+              title={`${desktopInfo.title} Trailer Preview`}
+              onLoad={() => {
+                setTrailerMuted(true);
+                try {
+                  trailerIframeRef.current?.contentWindow?.postMessage(
+                    JSON.stringify({ event: "listening", id: 1 }),
+                    "*"
+                  );
+                } catch {
+                  // Ignore cross-origin errors
+                }
+
+                if (trailerRevealTimerRef.current) {
+                  clearTimeout(trailerRevealTimerRef.current);
+                }
+                const targetKey = activeSlideKey;
+                trailerRevealTimerRef.current = setTimeout(() => {
+                  setTrailerState((prev) =>
+                    prev && prev.slideKey === targetKey
+                      ? { ...prev, ready: true }
+                      : prev
+                  );
+                }, 2200);
+              }}
+              className="absolute left-1/2 top-[42%] aspect-video w-[116%] min-w-[920px] -translate-x-1/2 -translate-y-[42%] border-0"
+              allow="autoplay; encrypted-media"
+              tabIndex={-1}
+            />
+          </div>
+        )}
+
+        {/* Left & Bottom Vignettes clear smoothly once trailer focus mode kicks in */}
+        <div
+          className={`pointer-events-none absolute inset-0 bg-gradient-to-r from-black via-black/80 to-transparent transition-opacity duration-700 ${
+            isTrailerFocused ? "opacity-25" : "opacity-100"
+          }`}
+        />
+        <div
+          className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/45 to-black/20 transition-opacity duration-700 ${
+            isTrailerFocused ? "opacity-50" : "opacity-100"
+          }`}
+        />
+
+        {/* Hotstar-Style Mute / Unmute Toggle (top-right when trailer is active) */}
+        {isTrailerVisible && !loading && (
+          <button
+            type="button"
+            onClick={handleToggleMute}
+            aria-label={trailerMuted ? "Unmute trailer" : "Mute trailer"}
+            title={trailerMuted ? "Unmute trailer" : "Mute trailer"}
+            className="absolute right-5 top-5 z-20 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/60 text-white backdrop-blur-md transition hover:scale-105 hover:border-white/60 hover:bg-black/80"
+          >
+            {trailerMuted ? (
+              <VolumeX className="h-4 w-4" />
+            ) : (
+              <Volume2 className="h-4 w-4 text-[var(--accent)]" />
+            )}
+          </button>
+        )}
 
         {loading && (
           <div className="absolute right-4 top-4 z-20 flex items-center gap-2 rounded-full border border-white/15 bg-black/70 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
@@ -343,9 +627,19 @@ export function HeroCarousel({
 
         <div className="relative z-10 flex h-full flex-col justify-end p-8 lg:p-10">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-            {/* Left Spotlight Info */}
-            <div className="max-w-xl">
-              <div className="mb-3 flex flex-wrap items-center gap-2.5 text-xs font-semibold">
+            {/* Left Spotlight Info (shrinks & hides description after 3s of trailer playback) */}
+            <div
+              onMouseEnter={() => setInfoHovered(true)}
+              onMouseLeave={() => setInfoHovered(false)}
+              className="max-w-xl"
+            >
+              <div
+                className={`flex flex-wrap items-center gap-2.5 overflow-hidden text-xs font-semibold transition-all duration-700 ${
+                  isTrailerFocused
+                    ? "mb-1 max-h-0 opacity-0"
+                    : "mb-3 max-h-20 opacity-100"
+                }`}
+              >
                 <span className="flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-1 text-white shadow-sm">
                   <Sparkles className="h-3.5 w-3.5" />
                   {desktopUnreleased
@@ -362,26 +656,40 @@ export function HeroCarousel({
                     ? formatReleaseDate(desktopInfo.rawDate)
                     : desktopInfo.year}
                 </span>
-                {activeDesktopSlide.vote_average > 0 && (
+                {desktopSlide.vote_average > 0 && (
                   <span className="flex items-center gap-1 rounded-full border border-white/15 bg-black/50 px-2.5 py-1 text-amber-400 backdrop-blur-md">
                     <Star className="h-3.5 w-3.5 fill-amber-400" />
-                    {activeDesktopSlide.vote_average.toFixed(1)}
+                    {desktopSlide.vote_average.toFixed(1)}
                   </span>
                 )}
               </div>
 
-              <h1 className="line-clamp-2 text-3xl font-extrabold tracking-tight text-white md:text-4xl lg:text-5xl">
+              <h1
+                className={`line-clamp-2 origin-bottom-left text-3xl font-extrabold leading-[1.12] tracking-tight text-white transition-transform duration-700 md:text-4xl lg:text-5xl ${
+                  isTrailerFocused ? "scale-[0.82]" : "scale-100"
+                }`}
+              >
                 {desktopInfo.title}
               </h1>
 
-              <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-zinc-200 md:line-clamp-3 md:text-base">
-                {activeDesktopSlide.overview}
+              <p
+                className={`overflow-hidden text-sm leading-relaxed text-zinc-200 transition-all duration-700 md:text-base ${
+                  isTrailerFocused
+                    ? "mt-0 max-h-0 opacity-0"
+                    : "mt-3 line-clamp-2 max-h-28 opacity-100 md:line-clamp-3"
+                }`}
+              >
+                {desktopSlide.overview}
               </p>
 
-              <div className="mt-6 flex items-center gap-3">
+              <div
+                className={`flex items-center gap-3 transition-all duration-700 ${
+                  isTrailerFocused ? "mt-3" : "mt-6"
+                }`}
+              >
                 {!desktopUnreleased && (
                   <Link
-                    href={desktopHref}
+                    href={desktopWatchHref}
                     className="flex min-h-[46px] items-center gap-2 rounded-2xl bg-[var(--accent)] px-6 py-3 text-sm font-bold text-white shadow-[0_10px_28px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)]"
                   >
                     <Play className="h-4 w-4 fill-white" />
@@ -389,15 +697,15 @@ export function HeroCarousel({
                   </Link>
                 )}
                 <WatchlistButton
-                  tmdbId={activeDesktopSlide.id}
+                  tmdbId={desktopSlide.id}
                   mediaType={desktopInfo.type}
                   title={desktopInfo.title}
-                  posterPath={activeDesktopSlide.poster_path}
-                  backdropPath={activeDesktopSlide.backdrop_path}
+                  posterPath={desktopSlide.poster_path}
+                  backdropPath={desktopSlide.backdrop_path}
                   releaseDate={desktopInfo.rawDate || undefined}
-                  voteAverage={activeDesktopSlide.vote_average}
+                  voteAverage={desktopSlide.vote_average}
                   initialSaved={watchlistKeys?.has(
-                    `${desktopInfo.type}-${activeDesktopSlide.id}`
+                    `${desktopInfo.type}-${desktopSlide.id}`
                   )}
                   variant="icon"
                 />
@@ -426,7 +734,10 @@ export function HeroCarousel({
                     <button
                       key={`thumb-${slide.id}`}
                       type="button"
-                      onClick={() => setDesktopIndex(idx)}
+                      onClick={() => {
+                        setTrailerMuted(true);
+                        setDesktopIndex(idx);
+                      }}
                       aria-label={`Select ${slideInfo.title}`}
                       className={`relative h-11 w-18 shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 transition ${
                         active
@@ -449,9 +760,10 @@ export function HeroCarousel({
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setDesktopIndex((prev) => (prev + 1) % count)
-                  }
+                  onClick={() => {
+                    setTrailerMuted(true);
+                    setDesktopIndex((prev) => (prev + 1) % count);
+                  }}
                   aria-label="Next featured title"
                   className="flex h-11 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/20 bg-black/50 text-white backdrop-blur-md transition hover:border-white/60 hover:bg-black/75"
                 >

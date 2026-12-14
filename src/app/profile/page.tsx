@@ -54,6 +54,29 @@ const PROFILE_TABS: Array<{
   },
 ];
 
+interface SignOutButtonProps {
+  signingOut: boolean;
+  onClick: () => void;
+}
+
+function SignOutButton({ signingOut, onClick }: SignOutButtonProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={signingOut}
+      className="group flex min-h-[44px] w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-2.5 text-sm font-semibold text-[var(--text-primary)] shadow-sm transition hover:border-rose-500/45 hover:bg-rose-500/10 hover:text-rose-500 active:scale-[0.98] disabled:opacity-60 sm:w-auto"
+    >
+      {signingOut ? (
+        <Loader2 className="h-4 w-4 animate-spin text-rose-500" />
+      ) : (
+        <LogOut className="h-4 w-4 text-rose-500 transition-transform group-hover:translate-x-0.5" />
+      )}
+      {signingOut ? "Signing Out..." : "Sign Out"}
+    </button>
+  );
+}
+
 export default function ProfilePage() {
   const router = useRouter();
   const { user, loading: authLoading, setUser, logout } = useAuth();
@@ -73,6 +96,7 @@ export default function ProfilePage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [passwordMsg, setPasswordMsg] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
@@ -148,10 +172,16 @@ export default function ProfilePage() {
   }
 
   async function handleSignOut() {
-    await logout();
-    triggerNavigationLoader();
-    router.push("/");
-    router.refresh();
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await logout();
+      triggerNavigationLoader();
+      router.push("/");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   const movieCount = historyItems.filter((i) => i.mediaType === "movie").length;
@@ -173,21 +203,23 @@ export default function ProfilePage() {
           description="Sign in or create an account to customize your avatar, view your movie & series stats, and keep your watch history synced."
         />
       ) : (
-        <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+        <main className="mx-auto max-w-5xl px-4 pb-28 pt-6 sm:px-6 sm:pt-8 md:pb-12 lg:px-8">
           {/* Top Profile Identity Banner */}
-          <section className="nf-glass mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[28px] p-6">
-            <div className="flex items-center gap-4">
+          <section className="nf-glass mb-6 flex flex-col gap-4 rounded-[28px] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div className="flex min-w-0 items-center gap-4">
               <div
-                className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-2xl font-extrabold text-white shadow-lg"
+                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-xl font-extrabold text-white shadow-lg sm:h-16 sm:w-16 sm:text-2xl"
                 style={{ backgroundColor: avatarColor }}
               >
                 {user.name.slice(0, 1).toUpperCase()}
               </div>
-              <div>
-                <h1 className="text-2xl font-extrabold text-[var(--text-primary)]">
+              <div className="min-w-0">
+                <h1 className="truncate text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl">
                   {user.name}
                 </h1>
-                <p className="text-sm text-[var(--text-muted)]">{user.email}</p>
+                <p className="truncate text-sm text-[var(--text-muted)]">
+                  {user.email}
+                </p>
                 {user.createdAt && (
                   <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                     Member since {new Date(user.createdAt).toLocaleDateString()}
@@ -196,14 +228,7 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-2xl border border-rose-500/25 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-400 transition hover:bg-rose-500/20"
-            >
-              <LogOut className="h-4 w-4" />
-              Sign Out
-            </button>
+            <SignOutButton signingOut={signingOut} onClick={handleSignOut} />
           </section>
 
           {/* Split Layout: Section Navigation + Active Section Content */}
@@ -303,10 +328,10 @@ export default function ProfilePage() {
                         {historyItems.slice(0, 4).map((item) => {
                           const href =
                             item.mediaType === "tv"
-                              ? `/tv/${item.tmdbId}?s=${item.season || 1}&e=${
-                                  item.episode || 1
-                                }`
-                              : `/movie/${item.tmdbId}`;
+                              ? `/tv/${item.tmdbId}/watch?s=${
+                                  item.season || 1
+                                }&e=${item.episode || 1}`
+                              : `/movie/${item.tmdbId}/watch`;
                           return (
                             <Link
                               key={item.id}
@@ -507,6 +532,18 @@ export default function ProfilePage() {
                       Update Password
                     </button>
                   </form>
+
+                  <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-6 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                        Account Session
+                      </h3>
+                      <p className="text-xs text-[var(--text-muted)]">
+                        Sign out of NextFlix on this device
+                      </p>
+                    </div>
+                    <SignOutButton signingOut={signingOut} onClick={handleSignOut} />
+                  </div>
                 </section>
               )}
             </div>

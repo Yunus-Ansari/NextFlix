@@ -16,8 +16,8 @@ interface WatchlistButtonProps {
   voteAverage?: number;
   /** Initial known state if passed by parent (avoids extra network call) */
   initialSaved?: boolean;
-  /** "icon" renders a compact +/✓ square like Hotstar hero; "pill" renders text label */
-  variant?: "icon" | "pill";
+  /** "icon" renders a compact +/✓ square like Hotstar hero; "pill" renders text label; "hero" renders a frosted hero grid button */
+  variant?: "icon" | "pill" | "hero";
 }
 
 export function WatchlistButton({
@@ -128,6 +128,31 @@ export function WatchlistButton({
         ) : (
           <Plus className="h-5 w-5" />
         )}
+      </button>
+    );
+  }
+
+  if (variant === "hero") {
+    return (
+      <button
+        type="button"
+        onClick={handleToggle}
+        disabled={busy}
+        title={saved ? "Remove from Watchlist" : "Add to Watchlist"}
+        className={`flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-semibold backdrop-blur-md transition active:scale-95 sm:w-auto sm:px-4 sm:text-sm ${
+          saved
+            ? "border-[var(--accent)] bg-[var(--accent-soft)] text-white"
+            : "border-white/20 bg-white/10 text-white hover:border-white/50 hover:bg-white/20"
+        }`}
+      >
+        {busy ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : saved ? (
+          <Check className="h-4 w-4 text-[var(--accent)]" strokeWidth={2.5} />
+        ) : (
+          <Plus className="h-4 w-4" />
+        )}
+        <span>{saved ? "Saved" : "Watchlist"}</span>
       </button>
     );
   }

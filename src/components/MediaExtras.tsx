@@ -1,32 +1,40 @@
 import Image from "next/image";
-import { User } from "lucide-react";
-import { getTmdbImageUrl } from "@/lib/media";
-import { MediaCard } from "@/components/MediaCard";
+import { Sparkles, User } from "lucide-react";
+import { MediaCarouselRow } from "@/components/MediaCarouselRow";
+import { getTmdbImageUrl, getTodayIsoDate } from "@/lib/media";
 import type { CastMember, MediaItem } from "@/types/tmdb";
 
 interface MediaExtrasProps {
   cast?: CastMember[];
   recommendations?: MediaItem[];
   mediaType: "movie" | "tv";
+  /** Watch pages hide cast and display only the More Like This carousel */
+  showCast?: boolean;
 }
 
 export function MediaExtras({
   cast = [],
   recommendations = [],
   mediaType,
+  showCast = true,
 }: MediaExtrasProps) {
-  const topCast = cast.slice(0, 10);
+  const topCast = showCast ? cast.slice(0, 10) : [];
+  const todayIso = getTodayIsoDate();
   const topRecommendations = recommendations
     .filter((item) => item.poster_path)
-    .slice(0, 10)
+    .slice(0, 14)
     .map((item) => ({
       ...item,
       media_type: item.media_type ?? mediaType,
     }));
 
+  if (topCast.length === 0 && topRecommendations.length === 0) {
+    return null;
+  }
+
   return (
-    <div className="space-y-12">
-      {/* Top Cast */}
+    <div className="space-y-10">
+      {/* Top Cast (Details Page only) */}
       {topCast.length > 0 && (
         <section>
           <h2 className="mb-4 text-xl font-bold text-[var(--text-primary)]">
@@ -70,18 +78,15 @@ export function MediaExtras({
         </section>
       )}
 
-      {/* Recommendations */}
+      {/* Horizontal More Like This Carousel */}
       {topRecommendations.length > 0 && (
-        <section>
-          <h2 className="mb-4 text-xl font-bold text-[var(--text-primary)]">
-            More Like This
-          </h2>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {topRecommendations.map((item) => (
-              <MediaCard key={item.id} item={item} />
-            ))}
-          </div>
-        </section>
+        <MediaCarouselRow
+          title="More Like This"
+          icon={<Sparkles className="h-5 w-5 text-[var(--accent)]" />}
+          items={topRecommendations}
+          todayIso={todayIso}
+          keyPrefix={`more-${mediaType}`}
+        />
       )}
     </div>
   );

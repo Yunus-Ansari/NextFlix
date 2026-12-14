@@ -129,3 +129,20 @@ export interface PagedResponse<T> {
   total_pages: number;
   total_results: number;
 }
+
+export type CuratedCollectionId =
+  | "devs-choice"
+  | "marvel"
+  | "dc"
+  | "walking-dead"
+  | "star-wars"
+  | "anime";
+
+export interface CuratedCollectionData {
+  id: CuratedCollectionId;
+  title: string;
+  subtitle: string;
+  badge?: string;
+  highlighted?: boolean;
+  items: MediaItem[];
+}

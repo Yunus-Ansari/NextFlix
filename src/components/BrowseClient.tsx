@@ -1,15 +1,21 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Award,
   Bookmark,
-  Search,
-  SlidersHorizontal,
-  X,
-  Loader2,
-  Sparkles,
+  CalendarClock,
+  Clapperboard,
   Flame,
+  Loader2,
+  Orbit,
+  Shield,
+  Skull,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+  Zap,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { FilterSelect } from "@/components/FilterSelect";
@@ -27,11 +33,29 @@ import {
 } from "@/components/ExplorePillsRows";
 import { UpcomingRow } from "@/components/UpcomingRow";
 import { useBecauseYouWatched } from "@/hooks/useBecauseYouWatched";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { getMediaDisplayInfo } from "@/lib/media";
 import { STREAMING_PLATFORMS } from "@/lib/platforms";
-import type { Genre, MediaItem } from "@/types/tmdb";
+import type {
+  CuratedCollectionData,
+  CuratedCollectionId,
+  Genre,
+  MediaItem,
+} from "@/types/tmdb";
 
 type BrowseType = "all" | "movie" | "tv" | "upcoming";
+
+const CURATED_COLLECTION_ICONS: Record<
+  CuratedCollectionId,
+  typeof Award
+> = {
+  "devs-choice": Award,
+  marvel: Zap,
+  dc: Shield,
+  "walking-dead": Skull,
+  "star-wars": Orbit,
+  anime: Clapperboard,
+};
 
 interface BrowseClientProps {
   initialItems: MediaItem[];
@@ -43,6 +67,7 @@ interface BrowseClientProps {
   topTenTv: MediaItem[];
   upcomingItems: MediaItem[];
   newlyArrivedItems: MediaItem[];
+  curatedCollections?: CuratedCollectionData[];
   todayIso: string;
   currentYear: number;
   initialType?: BrowseType;
@@ -59,6 +84,7 @@ export function BrowseClient({
   topTenTv,
   upcomingItems,
   newlyArrivedItems,
+  curatedCollections = [],
   todayIso,
   currentYear,
   initialType = "all",
@@ -68,8 +94,21 @@ export function BrowseClient({
   const [type, setType] = useState<BrowseType>(initialType);
   const [appliedQuery, setAppliedQuery] = useState(initialQuery);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [filtersModalOpen, setFiltersModalOpen] = useState(false);
   const [expandedGrid, setExpandedGrid] = useState(false);
+
+  useBodyScrollLock(filtersModalOpen);
+
+  useEffect(() => {
+    if (!filtersModalOpen) return;
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === "Escape" && !document.querySelector('[role="listbox"]')) {
+        setFiltersModalOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [filtersModalOpen]);
 
   const [genre, setGenre] = useState("");
   const [language, setLanguage] = useState("");
@@ -311,23 +350,118 @@ export function BrowseClient({
     return active.length > 0 ? active : fallbackSlides;
   }, [items, fallbackSlides]);
 
-  function syncUrlType(nextType: BrowseType, nextQuery = appliedQuery) {
-    if (typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    if (nextType === "all") url.searchParams.delete("type");
-    else url.searchParams.set("type", nextType);
-    if (nextQuery) url.searchParams.set("query", nextQuery);
-    else url.searchParams.delete("query");
-    window.history.replaceState({}, "", url.toString());
-  }
+  const syncUrlType = useCallback(
+    (nextType: BrowseType, nextQuery = appliedQuery) => {
+      if (typeof window === "undefined") return;
+      const url = new URL(window.location.href);
+      if (nextType === "all") url.searchParams.delete("type");
+      else url.searchParams.set("type", nextType);
+      if (nextQuery) url.searchParams.set("query", nextQuery);
+      else url.searchParams.delete("query");
+      window.history.replaceState({}, "", url.toString());
+    },
+    [appliedQuery]
+  );
 
-  function handleSelectType(nextType: BrowseType) {
-    setType(nextType);
-    setGenre("");
-    setYear("");
-    setExpandedGrid(false);
-    syncUrlType(nextType, appliedQuery);
-  }
+  const handleSelectType = useCallback(
+    (nextType: BrowseType) => {
+      setType(nextType);
+      setGenre("");
+      setYear("");
+      setExpandedGrid(false);
+      syncUrlType(nextType, appliedQuery);
+    },
+    [appliedQuery, syncUrlType]
+  );
+
+  const activeFilterChips = useMemo(() => {
+    const chips: Array<{ id: string; label: string; onClear: () => void }> = [];
+    if (appliedQuery) {
+      chips.push({
+        id: "query",
+        label: `Search: "${appliedQuery}"`,
+        onClear: () => {
+          setAppliedQuery("");
+          syncUrlType(type, "");
+        },
+      });
+    }
+    if (type === "upcoming") {
+      chips.push({
+        id: "upcoming",
+        label: "Upcoming",
+        onClear: () => handleSelectType("all"),
+      });
+    }
+    if (genre) {
+      const label =
+        genreSelectOptions.find((o) => o.value === genre)?.label ?? "Genre";
+      chips.push({
+        id: "genre",
+        label,
+        onClear: () => setGenre(""),
+      });
+    }
+    if (language) {
+      const label =
+        languageSelectOptions.find((o) => o.value === language)?.label ??
+        language;
+      chips.push({
+        id: "language",
+        label,
+        onClear: () => setLanguage(""),
+      });
+    }
+    if (platform) {
+      const label =
+        platformSelectOptions.find((o) => o.value === platform)?.label ??
+        platform;
+      chips.push({
+        id: "platform",
+        label,
+        onClear: () => setPlatform(""),
+      });
+    }
+    if (year) {
+      chips.push({
+        id: "year",
+        label: `Year: ${year}`,
+        onClear: () => setYear(""),
+      });
+    }
+    if (minRating) {
+      chips.push({
+        id: "rating",
+        label: `${minRating}+ ★`,
+        onClear: () => setMinRating(""),
+      });
+    }
+    if (sortBy !== "popularity.desc") {
+      const label =
+        sortSelectOptions.find((o) => o.value === sortBy)?.label ?? sortBy;
+      chips.push({
+        id: "sort",
+        label,
+        onClear: () => setSortBy("popularity.desc"),
+      });
+    }
+    return chips;
+  }, [
+    appliedQuery,
+    type,
+    genre,
+    language,
+    platform,
+    year,
+    minRating,
+    sortBy,
+    genreSelectOptions,
+    languageSelectOptions,
+    platformSelectOptions,
+    sortSelectOptions,
+    handleSelectType,
+    syncUrlType,
+  ]);
 
   function scrollToResults() {
     setTimeout(() => {
@@ -409,11 +543,44 @@ export function BrowseClient({
       ? "Upcoming Series"
       : "Upcoming Releases";
 
+  const scopedCuratedById = useMemo(() => {
+    const map = new Map<CuratedCollectionId, CuratedCollectionData>();
+    for (const col of curatedCollections) {
+      const filteredItems =
+        scopedMediaType === "all"
+          ? col.items
+          : col.items.filter(
+              (item) => getMediaDisplayInfo(item).type === scopedMediaType
+            );
+      map.set(col.id, { ...col, items: filteredItems });
+    }
+    return map;
+  }, [curatedCollections, scopedMediaType]);
+
+  function renderCuratedShelf(collectionId: CuratedCollectionId) {
+    const collection = scopedCuratedById.get(collectionId);
+    if (!collection || collection.items.length === 0) return null;
+    const Icon = CURATED_COLLECTION_ICONS[collectionId];
+
+    return (
+      <MediaCarouselRow
+        title={collection.title}
+        subtitle={collection.subtitle}
+        icon={<Icon className="h-5 w-5 shrink-0 text-[var(--accent)]" />}
+        items={collection.items}
+        todayIso={todayIso}
+        keyPrefix={`curated-${collection.id}`}
+        highlighted={collection.highlighted}
+        badgeText={collection.badge}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[var(--bg-app)]">
       <Navbar
         activeType={type === "upcoming" ? "all" : type}
-        showSearchButton={false}
+        showSearchButton
         onTypeSelect={handleSelectType}
         externalSearchOpen={searchModalOpen}
         onExternalSearchOpenChange={setSearchModalOpen}
@@ -424,7 +591,7 @@ export function BrowseClient({
         }}
       />
 
-      <main className="mx-auto max-w-7xl px-4 pb-16 pt-5 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-7xl px-4 pt-5 pb-24 sm:px-6 md:pb-12 lg:px-8">
         {/* Swipeable Hero Card Deck on Mobile + Spotlight Carousel on Desktop */}
         <HeroCarousel
           slides={heroSlides}
@@ -434,183 +601,7 @@ export function BrowseClient({
           watchlistKeys={watchlistKeys}
         />
 
-        {/* Search Trigger + Filter Control Panel (compact on mobile) */}
-        <section className="nf-glass relative z-30 mb-6 rounded-[24px] p-3.5 sm:mb-8 sm:rounded-[26px] sm:p-5">
-          <div className="flex flex-col gap-2.5 sm:gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-1 items-center gap-2">
-              {/* Clicking this opens the YouTube/Google-style Search Modal */}
-              <button
-                type="button"
-                onClick={() => setSearchModalOpen(true)}
-                className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-left text-sm text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] sm:min-h-[48px] sm:px-4 sm:py-3"
-              >
-                <span className="flex min-w-0 items-center gap-2.5 truncate">
-                  <Search className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-                  <span className="truncate text-xs sm:text-sm">
-                    {appliedQuery
-                      ? `Searched: "${appliedQuery}"`
-                      : "Search movies or series..."}
-                  </span>
-                </span>
-                <kbd className="hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-muted)] sm:inline-block">
-                  /
-                </kbd>
-              </button>
-
-              {/* Mobile Collapsible Filters Toggle */}
-              <button
-                type="button"
-                onClick={() => setMobileFiltersOpen((prev) => !prev)}
-                aria-expanded={mobileFiltersOpen}
-                aria-label="Toggle filters"
-                className={`flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl border px-3.5 py-2 text-xs font-semibold transition sm:hidden ${
-                  mobileFiltersOpen || activeFilterCount > 0
-                    ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
-                }`}
-              >
-                <SlidersHorizontal className="h-4 w-4" />
-                <span>Filters</span>
-                {activeFilterCount > 0 && (
-                  <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-bold text-white">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </button>
-            </div>
-
-            {/* Single-Row Compact Type Toggle Buttons */}
-            <div className="grid grid-cols-4 gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 sm:flex sm:items-center sm:gap-1.5 sm:p-1.5">
-              {(["all", "movie", "tv", "upcoming"] as const).map(
-                (mediaOption) => (
-                  <button
-                    key={mediaOption}
-                    type="button"
-                    onClick={() => handleSelectType(mediaOption)}
-                    className={`min-h-[38px] cursor-pointer truncate rounded-xl px-2 py-2 text-xs font-semibold transition sm:min-h-[44px] sm:flex-initial sm:px-4 sm:py-2.5 sm:text-sm ${
-                      type === mediaOption
-                        ? "bg-[var(--accent)] text-white shadow-[0_6px_18px_-6px_var(--accent-glow)]"
-                        : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    {mediaOption === "all" ? (
-                      "All"
-                    ) : mediaOption === "movie" ? (
-                      "Movies"
-                    ) : mediaOption === "tv" ? (
-                      <>
-                        <span className="sm:hidden">Series</span>
-                        <span className="hidden sm:inline">TV Series</span>
-                      </>
-                    ) : (
-                      "Upcoming"
-                    )}
-                  </button>
-                )
-              )}
-            </div>
-          </div>
-
-          {/* Filter Dropdowns (collapsed by default on mobile; always visible on sm+) */}
-          <div
-            className={`mt-3.5 grid-cols-2 gap-2.5 border-t border-[var(--border-subtle)] pt-3.5 sm:mt-4 sm:flex sm:flex-wrap sm:items-center sm:gap-3 sm:pt-4 ${
-              mobileFiltersOpen ? "grid" : "hidden sm:flex"
-            }`}
-          >
-            <div className="col-span-2 flex items-center justify-between sm:col-span-1 sm:w-auto">
-              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent)]" />
-                Filters
-              </span>
-
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="flex cursor-pointer items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-text)] transition hover:opacity-90 sm:hidden"
-                >
-                  <X className="h-3.5 w-3.5" />
-                  Reset
-                </button>
-              )}
-            </div>
-
-            {/* Custom Genre Filter */}
-            <FilterSelect
-              label="Genre"
-              value={genre}
-              options={genreSelectOptions}
-              onChange={setGenre}
-              isActive={Boolean(genre)}
-              mobileColumns={2}
-            />
-
-            {/* Custom Language Filter */}
-            <FilterSelect
-              label="Language"
-              value={language}
-              options={languageSelectOptions}
-              onChange={setLanguage}
-              isActive={Boolean(language)}
-              mobileColumns={2}
-            />
-
-            {/* Custom Streaming Studio Filter */}
-            <FilterSelect
-              label="Studio"
-              value={platform}
-              options={platformSelectOptions}
-              onChange={setPlatform}
-              disabled={Boolean(appliedQuery) || type === "upcoming"}
-              isActive={Boolean(platform)}
-              mobileColumns={2}
-            />
-
-            {/* Custom Sort Filter */}
-            <FilterSelect
-              label="Sort By"
-              value={sortBy}
-              options={sortSelectOptions}
-              onChange={setSortBy}
-              disabled={Boolean(appliedQuery)}
-              isActive={sortBy !== "popularity.desc"}
-              mobileColumns={1}
-            />
-
-            {/* Custom Year Filter */}
-            <FilterSelect
-              label="Release Year"
-              value={year}
-              options={yearSelectOptions}
-              onChange={setYear}
-              isActive={Boolean(year)}
-              mobileColumns={3}
-            />
-
-            {/* Custom Minimum Rating Filter */}
-            <FilterSelect
-              label="Minimum Rating"
-              value={minRating}
-              options={ratingSelectOptions}
-              onChange={setMinRating}
-              isActive={Boolean(minRating)}
-              mobileColumns={1}
-            />
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="hidden min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-text)] transition hover:opacity-90 sm:ml-auto sm:flex"
-              >
-                <X className="h-4 w-4" />
-                Reset
-              </button>
-            )}
-          </div>
-        </section>
-
-        {/* Default Homepage Horizontal Shelves Flow (Scattered Categories + Media Shelves) */}
+        {/* Default Homepage Horizontal Shelves Flow (Hero flows directly into Continue Watching & Top 10) */}
         {showCarouselHome ? (
           <>
             <ContinueWatchingRow items={continueWatching} />
@@ -621,6 +612,48 @@ export function BrowseClient({
               tvItems={topTenTv}
               activeBrowseType={type}
             />
+
+            {/* Minimal Single-Row Explore & Filter Trigger (no heavy box below Hero) */}
+            <div className="my-5 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSelectType("upcoming")}
+                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                >
+                  <CalendarClock className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <span>Upcoming</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExpandedGrid(true)}
+                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <span>Browse All</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setFiltersModalOpen(true)}
+                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
+                  activeFilterCount > 0
+                    ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent)]" />
+                <span>Filters</span>
+                {activeFilterCount > 0 && (
+                  <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-bold text-white">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {renderCuratedShelf("devs-choice")}
 
             <PopularLanguagesRow
               selectedLanguage={language}
@@ -646,6 +679,8 @@ export function BrowseClient({
               onAction={() => setExpandedGrid(true)}
             />
 
+            {renderCuratedShelf("marvel")}
+
             <PopularPlatformsRow
               selectedPlatform={platform}
               onSelectPlatform={(platformId) => {
@@ -663,6 +698,8 @@ export function BrowseClient({
               keyPrefix="newly-arrived"
             />
 
+            {renderCuratedShelf("dc")}
+
             <MediaCarouselRow
               title="My Watchlist"
               icon={
@@ -675,6 +712,8 @@ export function BrowseClient({
               mobileActionLabel="View All"
               onAction={() => router.push("/history?tab=watchlist")}
             />
+
+            {renderCuratedShelf("walking-dead")}
 
             <PopularGenresRow
               genres={availableGenres}
@@ -690,12 +729,16 @@ export function BrowseClient({
               todayIso={todayIso}
             />
 
+            {renderCuratedShelf("star-wars")}
+
             <UpcomingRow
               title={upcomingRowTitle}
               items={scopedUpcomingItems}
               todayIso={todayIso}
               onSeeAll={() => handleSelectType("upcoming")}
             />
+
+            {renderCuratedShelf("anime")}
 
             <BecauseYouWatchedRow
               section={bywSections[2]}
@@ -707,9 +750,9 @@ export function BrowseClient({
             {/* Expanded / Filtered Multi-Column Catalog Grid */}
             <div
               ref={resultsHeadingRef}
-              className="mb-5 flex scroll-mt-24 flex-wrap items-center justify-between gap-3"
+              className="mt-6 mb-4 flex scroll-mt-24 flex-wrap items-center justify-between gap-3"
             >
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <h2 className="text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
                   {mainSectionHeading}
                 </h2>
@@ -724,17 +767,60 @@ export function BrowseClient({
                 )}
               </div>
 
-              {loading ? (
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Loading titles...
-                </span>
-              ) : (
-                <span className="text-xs text-[var(--text-muted)]">
-                  Showing {items.length} titles
-                </span>
-              )}
+              <div className="flex items-center gap-2.5">
+                {loading ? (
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Loading...
+                  </span>
+                ) : (
+                  <span className="text-xs text-[var(--text-muted)]">
+                    {items.length} titles
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setFiltersModalOpen(true)}
+                  className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    activeFilterCount > 0
+                      ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <span>Filters</span>
+                  {activeFilterCount > 0 && (
+                    <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-bold text-white">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
+              </div>
             </div>
+
+            {activeFilterChips.length > 0 && (
+              <div className="mb-5 flex flex-wrap items-center gap-2">
+                {activeFilterChips.map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={chip.onClear}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--accent)]/35 bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-text)] transition hover:opacity-85"
+                  >
+                    <span>{chip.label}</span>
+                    <X className="h-3 w-3" />
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+                >
+                  Reset All
+                </button>
+              </div>
+            )}
 
             {error && (
               <div className="mb-6 rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-400">
@@ -805,6 +891,145 @@ export function BrowseClient({
           </>
         )}
       </main>
+
+      {/* Lazy-Mounted Filter Drawer / Modal (keeps homepage clean & fast) */}
+      {filtersModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Filter movies and series"
+          onClick={() => setFiltersModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-xs sm:items-center sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full rounded-t-[28px] border-t border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:max-w-2xl sm:rounded-3xl sm:border sm:p-6"
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-subtle)] sm:hidden" />
+
+            <div className="mb-4 flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-[var(--accent)]" />
+                <h2 className="text-base font-bold text-[var(--text-primary)] sm:text-lg">
+                  Filters & Sorting
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setFiltersModalOpen(false)}
+                aria-label="Close filters"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Category
+                </p>
+                <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5">
+                  {(["all", "movie", "tv", "upcoming"] as const).map(
+                    (mediaOption) => (
+                      <button
+                        key={mediaOption}
+                        type="button"
+                        onClick={() => handleSelectType(mediaOption)}
+                        className={`min-h-[38px] cursor-pointer truncate rounded-xl px-2 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                          type === mediaOption
+                            ? "bg-[var(--accent)] text-white shadow-sm"
+                            : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {mediaOption === "all"
+                          ? "All"
+                          : mediaOption === "movie"
+                          ? "Movies"
+                          : mediaOption === "tv"
+                          ? "Series"
+                          : "Upcoming"}
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+                <FilterSelect
+                  label="Genre"
+                  value={genre}
+                  options={genreSelectOptions}
+                  onChange={setGenre}
+                  isActive={Boolean(genre)}
+                  mobileColumns={2}
+                />
+                <FilterSelect
+                  label="Language"
+                  value={language}
+                  options={languageSelectOptions}
+                  onChange={setLanguage}
+                  isActive={Boolean(language)}
+                  mobileColumns={2}
+                />
+                <FilterSelect
+                  label="Studio"
+                  value={platform}
+                  options={platformSelectOptions}
+                  onChange={setPlatform}
+                  disabled={Boolean(appliedQuery) || type === "upcoming"}
+                  isActive={Boolean(platform)}
+                  mobileColumns={2}
+                />
+                <FilterSelect
+                  label="Sort By"
+                  value={sortBy}
+                  options={sortSelectOptions}
+                  onChange={setSortBy}
+                  disabled={Boolean(appliedQuery)}
+                  isActive={sortBy !== "popularity.desc"}
+                  mobileColumns={1}
+                />
+                <FilterSelect
+                  label="Release Year"
+                  value={year}
+                  options={yearSelectOptions}
+                  onChange={setYear}
+                  isActive={Boolean(year)}
+                  mobileColumns={3}
+                />
+                <FilterSelect
+                  label="Minimum Rating"
+                  value={minRating}
+                  options={ratingSelectOptions}
+                  onChange={setMinRating}
+                  isActive={Boolean(minRating)}
+                  mobileColumns={1}
+                />
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+              <button
+                type="button"
+                onClick={resetFilters}
+                disabled={!hasActiveFilters}
+                className="min-h-[42px] cursor-pointer rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm"
+              >
+                Reset All
+              </button>
+              <button
+                type="button"
+                onClick={() => setFiltersModalOpen(false)}
+                className="min-h-[42px] flex-1 cursor-pointer rounded-xl bg-[var(--accent)] px-5 text-xs font-bold text-white shadow-[0_8px_20px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] sm:flex-initial sm:text-sm"
+              >
+                Show Titles
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

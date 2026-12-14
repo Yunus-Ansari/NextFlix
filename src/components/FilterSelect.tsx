@@ -174,7 +174,7 @@ export function FilterSelect({
             aria-modal="true"
             aria-label={label}
             onClick={() => setIsOpen(false)}
-            className="fixed inset-0 z-50 flex items-end bg-black/75 backdrop-blur-sm sm:hidden"
+            className="fixed inset-0 z-[60] flex items-end bg-black/75 backdrop-blur-sm sm:hidden"
           >
             <div
               onClick={(e) => e.stopPropagation()}

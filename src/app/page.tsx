@@ -2,6 +2,7 @@ import { BrowseClient } from "@/components/BrowseClient";
 import { getTodayIsoDate, isMediaUnreleased } from "@/lib/media";
 import {
   discoverMedia,
+  getCuratedCollections,
   getGenres,
   getNewlyArrived,
   getTopTen,
@@ -9,7 +10,7 @@ import {
   getUpcomingMedia,
   searchMedia,
 } from "@/lib/tmdb";
-import type { Genre, MediaItem } from "@/types/tmdb";
+import type { CuratedCollectionData, Genre, MediaItem } from "@/types/tmdb";
 
 export const revalidate = 1800;
 
@@ -40,6 +41,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   let topTenTv: MediaItem[] = [];
   let upcomingItems: MediaItem[] = [];
   let newlyArrivedItems: MediaItem[] = [];
+  let curatedCollections: CuratedCollectionData[] = [];
 
   try {
     const [
@@ -51,6 +53,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       fetchedTopTv,
       fetchedUpcoming,
       fetchedNewlyArrived,
+      fetchedCuratedCollections,
     ] = await Promise.all([
       initialQuery
         ? searchMedia({
@@ -72,6 +75,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       getNewlyArrived(
         initialType === "movie" || initialType === "tv" ? initialType : "all"
       ),
+      getCuratedCollections(),
     ]);
 
     initialItems =
@@ -86,6 +90,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     topTenTv = fetchedTopTv;
     upcomingItems = fetchedUpcoming.results;
     newlyArrivedItems = fetchedNewlyArrived;
+    curatedCollections = fetchedCuratedCollections;
   } catch (error) {
     console.error("Failed to load initial TMDB data:", error);
   }
@@ -102,6 +107,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       topTenTv={topTenTv}
       upcomingItems={upcomingItems}
       newlyArrivedItems={newlyArrivedItems}
+      curatedCollections={curatedCollections}
       todayIso={todayIso}
       currentYear={currentYear}
       initialType={initialType}

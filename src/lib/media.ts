@@ -1,4 +1,4 @@
-// Client-safe helpers for building Vidfast & CineSrc embed URLs and TMDB image URLs.
+// Client-safe helpers for building Vidfast, CineSrc, Vidora & VixSrc embed URLs and TMDB image URLs.
 // You can edit base URLs in .env if any domain ever changes.
 
 const VIDFAST_BASE_URL =
@@ -7,9 +7,27 @@ const VIDFAST_BASE_URL =
 const CINESRC_BASE_URL =
   process.env.NEXT_PUBLIC_CINESRC_BASE_URL || "https://cinesrc.st";
 
+const VIDORA_BASE_URL =
+  process.env.NEXT_PUBLIC_VIDORA_BASE_URL || "https://vidora.ac";
+
+const VIXSRC_BASE_URL =
+  process.env.NEXT_PUBLIC_VIXSRC_BASE_URL || "https://vixsrc.to";
+
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
 
-export type StreamSourceId = "vidfast" | "cinesrc";
+export type StreamSourceId = "vidfast" | "cinesrc" | "vidora" | "vixsrc";
+
+export interface VidoraThemeColors {
+  primaryColor: string;
+  secondaryColor: string;
+  iconColor: string;
+}
+
+const DEFAULT_VIDORA_COLORS: VidoraThemeColors = {
+  primaryColor: "f43f5e",
+  secondaryColor: "3f3f4e",
+  iconColor: "f8fafc",
+};
 
 export interface StreamSourceOption {
   id: StreamSourceId;
@@ -57,8 +75,105 @@ export function getCineSrcTvEmbedUrl(
   return `${CINESRC_BASE_URL}/embed/tv/${tmdbId}?s=${season}&e=${episode}`;
 }
 
+function buildVidoraQuery(
+  isTv: boolean,
+  colors: VidoraThemeColors = DEFAULT_VIDORA_COLORS
+): string {
+  const params = new URLSearchParams({
+    primaryColor: colors.primaryColor,
+    secondaryColor: colors.secondaryColor,
+    iconColor: colors.iconColor,
+    title: "true",
+    poster: "true",
+    autoplay: "true",
+  });
+  if (isTv) {
+    params.set("nextbutton", "true");
+  }
+  return params.toString();
+}
+
 /**
- * Returns both VidFast and CineSrc embed sources for a movie or TV episode.
+ * Builds the Vidora iframe URL for a movie with theme blending parameters.
+ * Example: https://vidora.ac/movie/550?primaryColor=...
+ */
+export function getVidoraMovieEmbedUrl(
+  tmdbId: number | string,
+  themeColors?: VidoraThemeColors
+): string {
+  return `${VIDORA_BASE_URL}/movie/${tmdbId}?${buildVidoraQuery(false, themeColors)}`;
+}
+
+/**
+ * Builds the Vidora iframe URL for a TV series episode with theme blending and next button.
+ * Example: https://vidora.ac/tv/94605/2/1?primaryColor=...&nextbutton=true
+ */
+export function getVidoraTvEmbedUrl(
+  tmdbId: number | string,
+  season: number | string = 1,
+  episode: number | string = 1,
+  themeColors?: VidoraThemeColors
+): string {
+  return `${VIDORA_BASE_URL}/tv/${tmdbId}/${season}/${episode}?${buildVidoraQuery(true, themeColors)}`;
+}
+
+function buildVixSrcQuery(
+  colors: VidoraThemeColors = DEFAULT_VIDORA_COLORS
+): string {
+  return new URLSearchParams({
+    primaryColor: colors.primaryColor,
+    secondaryColor: colors.secondaryColor,
+    autoplay: "true",
+  }).toString();
+}
+
+/**
+ * Builds the VixSrc iframe URL for a movie with theme blending parameters.
+ * Example: https://vixsrc.to/movie/786892/?primaryColor=...
+ */
+export function getVixSrcMovieEmbedUrl(
+  tmdbId: number | string,
+  themeColors?: VidoraThemeColors
+): string {
+  return `${VIXSRC_BASE_URL}/movie/${tmdbId}/?${buildVixSrcQuery(themeColors)}`;
+}
+
+/**
+ * Builds the VixSrc iframe URL for a TV series episode with theme blending parameters.
+ * Example: https://vixsrc.to/tv/94997/1/1/?primaryColor=...
+ */
+export function getVixSrcTvEmbedUrl(
+  tmdbId: number | string,
+  season: number | string = 1,
+  episode: number | string = 1,
+  themeColors?: VidoraThemeColors
+): string {
+  return `${VIXSRC_BASE_URL}/tv/${tmdbId}/${season}/${episode}/?${buildVixSrcQuery(themeColors)}`;
+}
+
+/**
+ * Updates theme color query parameters on Vidora or VixSrc embed URLs to match the active theme.
+ */
+export function applyPlayerThemeParams(
+  embedUrl: string,
+  colors: VidoraThemeColors,
+  includeIconColor = true
+): string {
+  try {
+    const url = new URL(embedUrl);
+    url.searchParams.set("primaryColor", colors.primaryColor);
+    url.searchParams.set("secondaryColor", colors.secondaryColor);
+    if (includeIconColor) {
+      url.searchParams.set("iconColor", colors.iconColor);
+    }
+    return url.toString();
+  } catch {
+    return embedUrl;
+  }
+}
+
+/**
+ * Returns VidFast, CineSrc, Vidora, and VixSrc embed sources for a movie or TV episode.
  */
 export function getStreamSources(params: {
   mediaType: "movie" | "tv";
@@ -80,6 +195,16 @@ export function getStreamSources(params: {
         label: "CineSrc",
         url: getCineSrcTvEmbedUrl(tmdbId, season, episode),
       },
+      {
+        id: "vidora",
+        label: "Vidora",
+        url: getVidoraTvEmbedUrl(tmdbId, season, episode),
+      },
+      {
+        id: "vixsrc",
+        label: "VixSrc",
+        url: getVixSrcTvEmbedUrl(tmdbId, season, episode),
+      },
     ];
   }
 
@@ -93,6 +218,16 @@ export function getStreamSources(params: {
       id: "cinesrc",
       label: "CineSrc",
       url: getCineSrcMovieEmbedUrl(tmdbId),
+    },
+    {
+      id: "vidora",
+      label: "Vidora",
+      url: getVidoraMovieEmbedUrl(tmdbId),
+    },
+    {
+      id: "vixsrc",
+      label: "VixSrc",
+      url: getVixSrcMovieEmbedUrl(tmdbId),
     },
   ];
 }

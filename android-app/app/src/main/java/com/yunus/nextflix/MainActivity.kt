@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Message
 import android.view.View
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -87,6 +88,7 @@ class MainActivity : AppCompatActivity() {
             javaScriptCanOpenWindowsAutomatically = false
             userAgentString = "$userAgentString NextFlixAndroid/1.0"
         }
+        webView.addJavascriptInterface(NextFlixBridge(), "NextFlixNative")
 
         // Disable pull-to-refresh while scrolling down inside the page
         webView.setOnScrollChangeListener { _, _, scrollY, _, _ ->
@@ -234,8 +236,17 @@ class MainActivity : AppCompatActivity() {
         customView = null
         customViewCallback?.onCustomViewHidden()
         customViewCallback = null
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        requestedOrientation = getDefaultAppOrientation()
         showSystemBars()
+    }
+
+    private fun getDefaultAppOrientation(): Int {
+        val isPhone = resources.configuration.smallestScreenWidthDp < 600
+        return if (isPhone) {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
     }
 
     private fun hideSystemBars() {
@@ -248,6 +259,24 @@ class MainActivity : AppCompatActivity() {
     private fun showSystemBars() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.show(WindowInsetsCompat.Type.systemBars())
+    }
+
+    private inner class NextFlixBridge {
+        @JavascriptInterface
+        fun setLandscape(enabled: Boolean) {
+            runOnUiThread {
+                val currentHost = webView.url?.let { Uri.parse(it).host?.lowercase() }
+                if (currentHost != APP_HOST || customView != null) return@runOnUiThread
+
+                if (enabled) {
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    hideSystemBars()
+                } else {
+                    requestedOrientation = getDefaultAppOrientation()
+                    showSystemBars()
+                }
+            }
+        }
     }
 
     private fun loadOfflineScreen() {

@@ -6,6 +6,7 @@ import { AuthProvider } from "@/components/AuthProvider";
 import { Footer } from "@/components/Footer";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { NavigationProgress } from "@/components/NavigationProgress";
+import { SmoothScroll } from "@/components/SmoothScroll";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
@@ -37,7 +38,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark" data-theme="rose" suppressHydrationWarning>
+    <html
+      lang="en"
+      className="dark"
+      data-theme="rose"
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
@@ -47,6 +54,7 @@ export default function RootLayout({
             <Suspense fallback={null}>
               <NavigationProgress />
             </Suspense>
+            <SmoothScroll />
             <div className="flex-1">{children}</div>
             <Footer />
             <Suspense fallback={null}>

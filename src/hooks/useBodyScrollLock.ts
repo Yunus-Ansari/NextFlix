@@ -34,6 +34,7 @@ function lockScroll() {
     body.style.overflow = "hidden";
     html.style.overscrollBehavior = "none";
     body.style.overscrollBehavior = "none";
+    html.setAttribute("data-modal-open", "true");
   }
 
   activeLockCount += 1;
@@ -52,6 +53,7 @@ function unlockScroll() {
     html.style.overscrollBehavior = savedHtmlOverscroll;
     body.style.overscrollBehavior = savedBodyOverscroll;
     body.style.paddingRight = savedBodyPaddingRight;
+    html.removeAttribute("data-modal-open");
   }
 }
 

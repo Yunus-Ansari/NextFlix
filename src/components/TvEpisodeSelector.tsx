@@ -1,38 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
-import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Loader2,
-  Play,
-  Star,
-  Tv,
-  X,
-} from "lucide-react";
-import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
-import { useHorizontalStrip } from "@/hooks/useHorizontalStrip";
-import {
-  getStreamSources,
-  getTmdbImageUrl,
-  getTvEmbedUrl,
-} from "@/lib/media";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { MinimalWatchBar } from "@/components/MinimalWatchBar";
+import { TvEpisodesPanel } from "@/components/TvEpisodesPanel";
 import { VidfastPlayer } from "@/components/VidfastPlayer";
 import { WatchHistoryTracker } from "@/components/WatchHistoryTracker";
-import type { SeasonDetails, SeasonSummary } from "@/types/tmdb";
+import { getStreamSources, getTvEmbedUrl } from "@/lib/media";
+import type { Genre, SeasonDetails, SeasonSummary } from "@/types/tmdb";
 
 interface TvEpisodeSelectorProps {
   tvId: number;
   showName: string;
+  overview?: string;
   posterPath: string | null;
   backdropPath: string | null;
   seasons: SeasonSummary[];
   initialSeason: number;
   initialEpisode: number;
   initialSeasonDetails: SeasonDetails | null;
+  releaseDate?: string | null;
+  voteAverage: number;
+  metaText: string;
+  genres: Genre[];
+  trailerKey?: string | null;
+  shareSubtitle: string;
 }
 
 function parseNonNegativeInt(value: unknown): number | null {
@@ -42,7 +33,7 @@ function parseNonNegativeInt(value: unknown): number | null {
 }
 
 /**
- * Extracts { season, episode } from VidFast / CineSrc postMessage payloads
+ * Extracts { season, episode } from VidFast / CineSrc / Vidora / VixSrc postMessage payloads
  * when the user advances episodes using controls inside the iframe.
  */
 function extractEpisodeFromMessage(
@@ -65,7 +56,6 @@ function extractEpisodeFromMessage(
       ? (obj.data as Record<string, unknown>)
       : null;
 
-  // Format 1: MEDIA_DATA keyed by TMDB ID
   if (nested) {
     const mediaEntry =
       (nested[String(tvId)] as Record<string, unknown> | undefined) ??
@@ -87,7 +77,6 @@ function extractEpisodeFromMessage(
     }
   }
 
-  // Format 2: PLAYER_EVENT or episodeChange with direct or nested season/episode
   const candidate = nested ?? obj;
   const s = parseNonNegativeInt(
     candidate.season ??
@@ -116,32 +105,25 @@ function extractEpisodeFromMessage(
 export function TvEpisodeSelector({
   tvId,
   showName,
+  overview,
   posterPath,
   backdropPath,
   seasons,
   initialSeason,
   initialEpisode,
   initialSeasonDetails,
+  releaseDate,
+  voteAverage,
+  metaText,
+  genres,
+  trailerKey,
+  shareSubtitle,
 }: TvEpisodeSelectorProps) {
-  const orderedSeasons = useMemo(() => {
-    const regular = seasons
-      .filter((s) => s.season_number > 0)
-      .sort((a, b) => a.season_number - b.season_number);
-    const specials = seasons.filter((s) => s.season_number === 0);
-    return [...regular, ...specials];
-  }, [seasons]);
-
-  // playerSeason/playerEpisode drive the iframe src (changed by episode clicks or source switch).
-  // displaySeason/displayEpisode represent the active playing episode (header, URL, history).
-  // browsingSeason controls which season's episode list is visible so switching seasons
-  // to browse never interrupts playback or resets the watching episode.
   const [playerSeason, setPlayerSeason] = useState(initialSeason);
   const [playerEpisode, setPlayerEpisode] = useState(initialEpisode);
   const [displaySeason, setDisplaySeason] = useState(initialSeason);
   const [displayEpisode, setDisplayEpisode] = useState(initialEpisode);
   const [browsingSeason, setBrowsingSeason] = useState(initialSeason);
-  const [loadingSeason, setLoadingSeason] = useState(false);
-  const [mobileSeasonOpen, setMobileSeasonOpen] = useState(false);
 
   const displaySeasonRef = useRef(displaySeason);
   const browsingSeasonRef = useRef(browsingSeason);
@@ -159,57 +141,6 @@ export function TvEpisodeSelector({
         : {}
   );
 
-  const seasonCacheRef = useRef(seasonCache);
-  useEffect(() => {
-    seasonCacheRef.current = seasonCache;
-  }, [seasonCache]);
-
-  const {
-    stripRef: desktopStripRef,
-    canScrollLeft,
-    canScrollRight,
-    updateArrowState: updateDesktopArrowState,
-    onMouseDown: handleDesktopMouseDown,
-    onClickCapture: handleDesktopClickCapture,
-    scrollByDirection: scrollDesktopStrip,
-  } = useHorizontalStrip(orderedSeasons.length);
-
-  const activeDesktopPillRef = useRef<HTMLButtonElement | null>(null);
-  const mobileSeasonListRef = useRef<HTMLDivElement>(null);
-  const activeMobileSeasonRef = useRef<HTMLButtonElement | null>(null);
-
-  // Lock background page scroll while mobile Netflix-style season overlay is open
-  useBodyScrollLock(mobileSeasonOpen);
-
-  useEffect(() => {
-    if (!mobileSeasonOpen) return;
-
-    const list = mobileSeasonListRef.current;
-    const activeEl = activeMobileSeasonRef.current;
-    if (list && activeEl) {
-      list.scrollTop =
-        activeEl.offsetTop - list.clientHeight / 2 + activeEl.clientHeight / 2;
-    }
-
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setMobileSeasonOpen(false);
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [mobileSeasonOpen]);
-
-  // Center the active season pill horizontally inside the desktop slider only
-  useEffect(() => {
-    const strip = desktopStripRef.current;
-    const pill = activeDesktopPillRef.current;
-    if (!strip || !pill) return;
-
-    const targetLeft =
-      pill.offsetLeft - strip.clientWidth / 2 + pill.clientWidth / 2;
-    strip.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
-  }, [browsingSeason, desktopStripRef]);
-
   const syncUrl = useCallback((season: number, episode: number) => {
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
@@ -219,29 +150,16 @@ export function TvEpisodeSelector({
     }
   }, []);
 
-  const ensureSeasonLoaded = useCallback(
-    async (seasonNumber: number) => {
-      if (seasonCacheRef.current[seasonNumber]) return;
-      setLoadingSeason(true);
-      try {
-        const res = await fetch(`/api/tmdb/tv/${tvId}/season/${seasonNumber}`);
-        if (!res.ok) throw new Error("Failed to fetch season");
-        const data: SeasonDetails = await res.json();
-        setSeasonCache((prev) => ({ ...prev, [seasonNumber]: data }));
-      } catch (error) {
-        console.error("Error loading season:", error);
-      } finally {
-        setLoadingSeason(false);
-      }
-    },
-    [tvId]
-  );
-
-  // Listen for episode changes emitted by VidFast / CineSrc inside the iframe
+  // Listen for episode changes emitted by VidFast / CineSrc / Vidora / VixSrc inside the iframe
   useEffect(() => {
     function handleEmbedMessage(event: MessageEvent) {
       const origin = (event.origin || "").toLowerCase();
-      if (!origin.includes("vidfast") && !origin.includes("cinesrc")) {
+      if (
+        !origin.includes("vidfast") &&
+        !origin.includes("cinesrc") &&
+        !origin.includes("vidora") &&
+        !origin.includes("vixsrc")
+      ) {
         return;
       }
 
@@ -254,24 +172,24 @@ export function TvEpisodeSelector({
       if (browsingSeasonRef.current === prevPlayingSeason) {
         setBrowsingSeason(parsed.season);
       }
-      if (prevPlayingSeason !== parsed.season) {
-        void ensureSeasonLoaded(parsed.season);
-      }
       syncUrl(parsed.season, parsed.episode);
     }
 
     window.addEventListener("message", handleEmbedMessage);
     return () => window.removeEventListener("message", handleEmbedMessage);
-  }, [tvId, ensureSeasonLoaded, syncUrl]);
+  }, [tvId, syncUrl]);
 
-  const playingSeasonDetails = seasonCache[displaySeason];
-  const playingEpisodes = playingSeasonDetails?.episodes ?? [];
+  const handleSeasonLoaded = useCallback(
+    (seasonNum: number, details: SeasonDetails) => {
+      setSeasonCache((prev) => ({ ...prev, [seasonNum]: details }));
+    },
+    []
+  );
+
+  const playingEpisodes = seasonCache[displaySeason]?.episodes ?? [];
   const activeEpisodeObj = playingEpisodes.find(
     (ep) => ep.episode_number === displayEpisode
   );
-
-  const browsedSeasonDetails = seasonCache[browsingSeason];
-  const episodes = browsedSeasonDetails?.episodes ?? [];
 
   const embedUrl = getTvEmbedUrl(tvId, playerSeason, playerEpisode);
   const sources = getStreamSources({
@@ -281,15 +199,7 @@ export function TvEpisodeSelector({
     episode: playerEpisode,
   });
 
-  async function handleSeasonBrowse(seasonNumber: number) {
-    setBrowsingSeason(seasonNumber);
-    await ensureSeasonLoaded(seasonNumber);
-  }
-
-  function handleEpisodeSelect(
-    episodeNumber: number,
-    targetSeason = browsingSeason
-  ) {
+  function handleEpisodeSelect(targetSeason: number, episodeNumber: number) {
     setPlayerSeason(targetSeason);
     setPlayerEpisode(episodeNumber);
     setDisplaySeason(targetSeason);
@@ -308,7 +218,7 @@ export function TvEpisodeSelector({
     currentEpisodeIndex < playingEpisodes.length - 1;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Automatically records current season/episode for signed-in users */}
       <WatchHistoryTracker
         tmdbId={tvId}
@@ -339,316 +249,62 @@ export function TvEpisodeSelector({
         shareSubtitle={`S${displaySeason} E${displayEpisode}${
           activeEpisodeObj?.name ? ` · ${activeEpisodeObj.name}` : ""
         }`}
-        sharePath={`/tv/${tvId}?s=${displaySeason}&e=${displayEpisode}`}
+        sharePath={`/tv/${tvId}/watch?s=${displaySeason}&e=${displayEpisode}`}
+        backHref={`/tv/${tvId}`}
+        backLabel={`Back to ${showName}`}
       />
 
-      {/* Quick Episode Navigation + Responsive Season Selector */}
-      <div className="nf-glass rounded-[24px] p-4 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-lg font-bold text-[var(--text-primary)]">
-                Episodes
-              </h3>
-              {browsingSeason !== displaySeason && (
-                <button
-                  type="button"
-                  onClick={() => setBrowsingSeason(displaySeason)}
-                  className="cursor-pointer rounded-full border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)] transition hover:border-[var(--accent)]"
-                >
-                  Playing S{displaySeason} E{displayEpisode}
-                </button>
-              )}
-            </div>
-            <p className="text-xs text-[var(--text-muted)]">
-              {browsingSeason === 0 ? "Specials" : `Season ${browsingSeason}`}{" "}
-              · {episodes.length} Episodes
-            </p>
-          </div>
+      {/* Minimal Metadata Strip below player with live episode pill */}
+      <MinimalWatchBar
+        tmdbId={tvId}
+        mediaType="tv"
+        title={showName}
+        overview={overview}
+        posterPath={posterPath}
+        backdropPath={backdropPath}
+        releaseDate={releaseDate}
+        voteAverage={voteAverage}
+        metaText={metaText}
+        episodeLabel={`S${displaySeason} E${displayEpisode}${
+          activeEpisodeObj?.name ? ` · ${activeEpisodeObj.name}` : ""
+        }`}
+        genres={genres}
+        trailerKey={trailerKey}
+        detailsHref={`/tv/${tvId}`}
+        shareSubtitle={shareSubtitle}
+        sharePath={`/tv/${tvId}`}
+      />
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={!hasPrev}
-              onClick={() =>
-                hasPrev &&
-                handleEpisodeSelect(
-                  playingEpisodes[currentEpisodeIndex - 1].episode_number,
-                  displaySeason
-                )
-              }
-              className="flex min-h-[40px] cursor-pointer items-center justify-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[38px]"
-            >
-              <ChevronLeft className="h-4 w-4" />
-              Prev Ep
-            </button>
-
-            <button
-              type="button"
-              disabled={!hasNext}
-              onClick={() =>
-                hasNext &&
-                handleEpisodeSelect(
-                  playingEpisodes[currentEpisodeIndex + 1].episode_number,
-                  displaySeason
-                )
-              }
-              className="flex min-h-[40px] cursor-pointer items-center justify-center gap-1 rounded-xl bg-[var(--accent)] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[38px]"
-            >
-              Next Ep
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile: Minimal Netflix-style "Season X ▾" trigger */}
-        {orderedSeasons.length > 1 && (
-          <div className="mt-3.5 sm:hidden">
-            <button
-              type="button"
-              onClick={() => setMobileSeasonOpen(true)}
-              aria-haspopup="dialog"
-              aria-expanded={mobileSeasonOpen}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] transition active:scale-[0.98]"
-            >
-              <span>
-                {browsingSeason === 0
-                  ? "Specials"
-                  : `Season ${browsingSeason}`}
-              </span>
-              <ChevronDown className="h-4 w-4 text-[var(--text-muted)]" />
-            </button>
-          </div>
-        )}
-
-        {/* Desktop: Mouse-scrollable & draggable horizontal season slider with arrow buttons */}
-        {orderedSeasons.length > 1 && (
-          <div className="mt-4 hidden items-center gap-2 sm:flex">
-            <button
-              type="button"
-              onClick={() => scrollDesktopStrip(-1)}
-              disabled={!canScrollLeft}
-              aria-label="Scroll seasons left"
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30 disabled:hover:border-[var(--border-subtle)] disabled:hover:text-[var(--text-primary)]"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-
-            <div
-              ref={desktopStripRef}
-              onScroll={updateDesktopArrowState}
-              onMouseDown={handleDesktopMouseDown}
-              onClickCapture={handleDesktopClickCapture}
-              onDragStart={(e) => e.preventDefault()}
-              className="flex flex-1 cursor-grab select-none items-center gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing"
-            >
-              {orderedSeasons.map((season) => {
-                const isActive = season.season_number === browsingSeason;
-                return (
-                  <button
-                    key={season.id}
-                    ref={isActive ? activeDesktopPillRef : undefined}
-                    type="button"
-                    onClick={() => handleSeasonBrowse(season.season_number)}
-                    className={`flex min-h-[38px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold transition ${
-                      isActive
-                        ? "bg-[var(--accent)] text-white shadow-md shadow-[var(--accent-glow)]"
-                        : "border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)]/60 hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    <span>
-                      {season.season_number === 0
-                        ? "Specials"
-                        : `Season ${season.season_number}`}
-                    </span>
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium ${
-                        isActive
-                          ? "bg-white/20 text-white"
-                          : "bg-[var(--bg-surface)] text-[var(--text-muted)]"
-                      }`}
-                    >
-                      {season.episode_count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => scrollDesktopStrip(1)}
-              disabled={!canScrollRight}
-              aria-label="Scroll seasons right"
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30 disabled:hover:border-[var(--border-subtle)] disabled:hover:text-[var(--text-primary)]"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-
-        {/* Mobile Full-Screen Netflix-Style Season Picker Overlay */}
-        {mobileSeasonOpen && orderedSeasons.length > 1 && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Select season"
-            className="fixed inset-0 z-50 flex flex-col bg-black/92 backdrop-blur-md sm:hidden"
-          >
-            <div
-              ref={mobileSeasonListRef}
-              onClick={() => setMobileSeasonOpen(false)}
-              className="flex-1 overflow-y-auto overscroll-contain px-6 pb-28 pt-20"
-            >
-              <div className="flex min-h-full flex-col items-center justify-center gap-6">
-                {orderedSeasons.map((season) => {
-                  const isActive = season.season_number === browsingSeason;
-                  return (
-                    <button
-                      key={season.id}
-                      ref={isActive ? activeMobileSeasonRef : undefined}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setMobileSeasonOpen(false);
-                        handleSeasonBrowse(season.season_number);
-                      }}
-                      className={`cursor-pointer px-6 py-1.5 text-center transition ${
-                        isActive
-                          ? "text-2xl font-bold tracking-tight text-white"
-                          : "text-lg font-medium text-white/55 hover:text-white/90"
-                      }`}
-                    >
-                      {season.season_number === 0
-                        ? "Specials"
-                        : `Season ${season.season_number}`}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Bottom fade + centered circular X close button (Netflix mobile style) */}
-            <div className="pointer-events-none fixed inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-black via-black/85 to-transparent pb-8 pt-10">
-              <button
-                type="button"
-                onClick={() => setMobileSeasonOpen(false)}
-                aria-label="Close season selector"
-                className="pointer-events-auto flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-white text-black shadow-2xl transition active:scale-95"
-              >
-                <X className="h-6 w-6" strokeWidth={2.2} />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Episodes Grid */}
-        {loadingSeason ? (
-          <div className="mt-5 space-y-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--accent)]">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Loading Season {browsingSeason} episodes...
-            </div>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="h-56 animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70"
-                />
-              ))}
-            </div>
-          </div>
-        ) : episodes.length === 0 ? (
-          <div className="py-10 text-center text-sm text-[var(--text-muted)]">
-            No episode information found for this season on TMDB.
-          </div>
-        ) : (
-          <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {episodes.map((ep) => {
-              const isPlaying =
-                browsingSeason === displaySeason &&
-                ep.episode_number === displayEpisode;
-              const stillUrl = getTmdbImageUrl(ep.still_path, "w500");
-
-              return (
-                <button
-                  key={ep.id}
-                  type="button"
-                  onClick={() => handleEpisodeSelect(ep.episode_number)}
-                  className={`group flex cursor-pointer flex-col overflow-hidden rounded-2xl border text-left transition ${
-                    isPlaying
-                      ? "border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 hover:border-[var(--accent)]"
-                  }`}
-                >
-                  {/* Episode Thumbnail */}
-                  <div className="relative aspect-video w-full overflow-hidden bg-zinc-800">
-                    {stillUrl ? (
-                      <Image
-                        src={stillUrl}
-                        alt={ep.name}
-                        fill
-                        sizes="(max-width: 768px) 100vw, 33vw"
-                        className="object-cover transition duration-300 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-zinc-500">
-                        <Tv className="h-8 w-8" />
-                      </div>
-                    )}
-
-                    <div className="absolute top-2.5 left-2.5 rounded-lg bg-black/75 px-2 py-0.5 text-xs font-bold text-white backdrop-blur-md">
-                      E{ep.episode_number}
-                    </div>
-
-                    {isPlaying ? (
-                      <div className="absolute right-2.5 bottom-2.5 flex items-center gap-1 rounded-lg bg-[var(--accent)] px-2 py-0.5 text-[11px] font-semibold text-white shadow">
-                        <Play className="h-3 w-3 fill-white" />
-                        Now Playing
-                      </div>
-                    ) : (
-                      <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition group-hover:opacity-100">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent)] text-white shadow-lg">
-                          <Play className="ml-0.5 h-4 w-4 fill-white" />
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Episode Metadata */}
-                  <div className="flex flex-1 flex-col p-3.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <h4 className="line-clamp-1 text-sm font-semibold text-[var(--text-primary)]">
-                        {ep.episode_number}. {ep.name}
-                      </h4>
-                      {ep.vote_average > 0 && (
-                        <span className="flex shrink-0 items-center gap-1 text-xs text-amber-500">
-                          <Star className="h-3 w-3 fill-amber-500" />
-                          {ep.vote_average.toFixed(1)}
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[var(--text-muted)]">
-                      {ep.overview || "No episode description available."}
-                    </p>
-
-                    <div className="mt-auto flex items-center gap-3 pt-2.5 text-[11px] text-[var(--text-muted)]">
-                      {ep.runtime && (
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-3 w-3" />
-                          {ep.runtime}m
-                        </span>
-                      )}
-                      {ep.air_date && <span>{ep.air_date}</span>}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      {/* Responsive Season & Episode Selector */}
+      <TvEpisodesPanel
+        tvId={tvId}
+        seasons={seasons}
+        initialSeason={initialSeason}
+        initialSeasonDetails={initialSeasonDetails}
+        mode="watch"
+        activeSeason={displaySeason}
+        activeEpisode={displayEpisode}
+        browsingSeason={browsingSeason}
+        onBrowsingSeasonChange={setBrowsingSeason}
+        onSelectEpisode={handleEpisodeSelect}
+        onSeasonLoaded={handleSeasonLoaded}
+        hasPrev={hasPrev}
+        hasNext={hasNext}
+        onPrevEpisode={() =>
+          hasPrev &&
+          handleEpisodeSelect(
+            displaySeason,
+            playingEpisodes[currentEpisodeIndex - 1].episode_number
+          )
+        }
+        onNextEpisode={() =>
+          hasNext &&
+          handleEpisodeSelect(
+            displaySeason,
+            playingEpisodes[currentEpisodeIndex + 1].episode_number
+          )
+        }
+      />
     </div>
   );
 }
