@@ -100,7 +100,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  app.userAgentFallback = `${app.userAgentFallback} NextFlixDesktop/1.0`;
+  app.userAgentFallback = `${app.userAgentFallback} NextFlixDesktop/${app.getVersion()}`;
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

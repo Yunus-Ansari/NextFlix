@@ -354,7 +354,7 @@ export function HeroCarousel({
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
-          className="relative h-[420px] w-full touch-pan-y select-none overflow-hidden rounded-[28px] pr-7"
+          className="relative h-[60svh] min-h-[460px] max-h-[540px] w-full touch-pan-y select-none overflow-hidden rounded-[28px]"
         >
           {slides.map((slide, idx) => {
             const offset = (idx - safeMobileIndex + count) % count;
@@ -373,7 +373,7 @@ export function HeroCarousel({
             const isFront = offset === 0;
             const isOutgoing = offset === count - 1;
 
-            let transformStr = "translate3d(24px, 0, 0) scale(0.9)";
+            let transformStr = "translate3d(26px, 0, 0) scale(0.9)";
             let zIndex = 10;
             let opacity = 0.6;
 
@@ -385,13 +385,13 @@ export function HeroCarousel({
               zIndex = 30;
               opacity = 1 - dragProgress * 0.15;
             } else if (offset === 1) {
-              const x = 14 * (1 - dragProgress);
+              const x = 16 * (1 - dragProgress);
               const s = 0.95 + 0.05 * dragProgress;
               transformStr = `translate3d(${x}px, 0, 0) scale(${s})`;
               zIndex = 20;
               opacity = 0.85 + 0.15 * dragProgress;
             } else if (offset === 2) {
-              const x = 24 - 10 * dragProgress;
+              const x = 26 - 10 * dragProgress;
               const s = 0.9 + 0.05 * dragProgress;
               transformStr = `translate3d(${x}px, 0, 0) scale(${s})`;
               zIndex = 10;
@@ -400,7 +400,7 @@ export function HeroCarousel({
               transformStr =
                 lastDirection === 1
                   ? "translate3d(-108%, 0, 0) rotate(-4deg) scale(0.94)"
-                  : "translate3d(14px, 0, 0) scale(0.95)";
+                  : "translate3d(16px, 0, 0) scale(0.95)";
               zIndex = lastDirection === 1 ? 25 : 0;
               opacity = 0;
             }
@@ -413,7 +413,9 @@ export function HeroCarousel({
                   zIndex,
                   opacity,
                 }}
-                className={`absolute inset-y-0 left-0 right-7 overflow-hidden rounded-[28px] border border-[var(--border-subtle)] bg-zinc-900 shadow-2xl will-change-transform ${
+                className={`absolute inset-y-0 ${
+                  count > 1 ? "inset-x-3" : "inset-x-0"
+                } overflow-hidden rounded-[28px] border border-[var(--border-subtle)] bg-zinc-900 shadow-2xl will-change-transform ${
                   isDragging && (isFront || offset === 1 || offset === 2)
                     ? "transition-none"
                     : "transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -528,7 +530,7 @@ export function HeroCarousel({
         ref={desktopHeroRef}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
-        className="relative hidden min-h-[450px] overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-zinc-900 shadow-2xl sm:block md:h-[500px]"
+        className="relative hidden min-h-[500px] overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-zinc-900 shadow-2xl sm:block md:h-[70vh] md:max-h-[640px]"
       >
         {desktopBackdrop && (
           <Image

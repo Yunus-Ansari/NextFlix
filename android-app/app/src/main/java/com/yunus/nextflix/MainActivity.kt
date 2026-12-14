@@ -86,9 +86,22 @@ class MainActivity : AppCompatActivity() {
             loadWithOverviewMode = true
             setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = false
-            userAgentString = "$userAgentString NextFlixAndroid/1.0"
+            val appVersion = try {
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "1.1.0"
+            } catch (_: Exception) {
+                "1.1.0"
+            }
+            userAgentString = "$userAgentString NextFlixAndroid/$appVersion"
         }
         webView.addJavascriptInterface(NextFlixBridge(), "NextFlixNative")
+        webView.setDownloadListener { url, _, _, _, _ ->
+            if (!url.isNullOrBlank()) {
+                val uri = Uri.parse(url)
+                if (uri.host?.lowercase() == APP_HOST || isAllowedExternal(uri, uri.scheme?.lowercase() ?: "", uri.host?.lowercase() ?: "")) {
+                    openExternal(uri)
+                }
+            }
+        }
 
         // Disable pull-to-refresh while scrolling down inside the page
         webView.setOnScrollChangeListener { _, _, scrollY, _, _ ->
@@ -113,6 +126,11 @@ class MainActivity : AppCompatActivity() {
                 // Only intercept top-level navigation; subframes (VidFast/CineSrc) stay inside WebView
                 if (request.isForMainFrame) {
                     if (host == APP_HOST) {
+                        // Delegate APK downloads to the system browser / package installer
+                        if (uri.path?.endsWith(".apk", ignoreCase = true) == true) {
+                            openExternal(uri)
+                            return true
+                        }
                         return false
                     }
                     // Allow Share intents (WhatsApp, Email, YouTube trailers) externally
