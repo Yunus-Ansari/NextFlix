@@ -19,6 +19,15 @@ interface ContinueWatchingRowProps {
   items: ContinueWatchingItem[];
 }
 
+function formatRemainingTime(remainingSeconds: number): string {
+  if (remainingSeconds < 60) return `${Math.max(1, Math.round(remainingSeconds))}s left`;
+  const totalMinutes = Math.round(remainingSeconds / 60);
+  if (totalMinutes < 60) return `${totalMinutes}m left`;
+  const hours = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  return mins > 0 ? `${hours}h ${mins}m left` : `${hours}h left`;
+}
+
 export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
   const {
     stripRef,
@@ -84,18 +93,51 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
       >
         {items.map((item) => {
           const isTv = item.mediaType === "tv";
-          const href = isTv
+          const hasDuration =
+            typeof item.durationSeconds === "number" && item.durationSeconds > 0;
+          const rawProgress =
+            typeof item.progressSeconds === "number" && item.progressSeconds >= 0
+              ? item.progressSeconds
+              : 0;
+          const hasRealProgress = hasDuration && rawProgress > 0;
+          const progressPercent = hasRealProgress
+            ? Math.min(100, Math.max(4, Math.round((rawProgress / item.durationSeconds!) * 100)))
+            : 0;
+          const isFinished = hasRealProgress && progressPercent >= 92;
+          const resumeSec =
+            hasRealProgress && !isFinished && rawProgress >= 10
+              ? Math.floor(rawProgress)
+              : undefined;
+
+          const baseHref = isTv
             ? `/tv/${item.tmdbId}/watch?s=${item.season ?? 1}&e=${item.episode ?? 1}`
             : `/movie/${item.tmdbId}/watch`;
+          const href = resumeSec
+            ? `${baseHref}${isTv ? "&" : "?"}t=${resumeSec}`
+            : baseHref;
+
           const imageUrl =
             getTmdbImageUrl(item.backdropPath, "w780") ||
             getTmdbImageUrl(item.posterPath, "w500");
 
-          const resumeMeta = isTv
+          const timeLeftLabel = hasRealProgress
+            ? isFinished
+              ? "Watched"
+              : formatRemainingTime(Math.max(0, item.durationSeconds! - rawProgress))
+            : null;
+
+          const baseMeta = isTv
             ? `S${item.season ?? 1} E${item.episode ?? 1}${
                 item.episodeTitle ? ` · ${item.episodeTitle}` : ""
               }`
+            : isFinished
+            ? "Watch Again"
             : "Resume Movie";
+
+          const resumeMeta =
+            timeLeftLabel && !isFinished
+              ? `${baseMeta} · ${timeLeftLabel}`
+              : baseMeta;
 
           return (
             <Link
@@ -131,10 +173,15 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
                   <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
                 </span>
 
-                {/* Thin resume bar along bottom */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-white/25">
-                  <div className="h-full w-2/5 rounded-r-full bg-[var(--accent)]" />
-                </div>
+                {/* Real progress bar along bottom (only shown when player reported real progress) */}
+                {hasRealProgress && (
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-white/25">
+                    <div
+                      className="h-full rounded-r-full bg-[var(--accent)] transition-[width] duration-300"
+                      style={{ width: `${isFinished ? 100 : progressPercent}%` }}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="mt-2 px-0.5">

@@ -20,8 +20,10 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
 import { ShareModal } from "@/components/ShareModal";
 import { THEME_PLAYER_COLORS, useTheme } from "@/components/ThemeProvider";
+import { clearBecauseYouWatchedCache } from "@/hooks/useBecauseYouWatched";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   applyPlayerThemeParams,
@@ -137,6 +139,85 @@ function readMessageSignals(rawData: unknown): {
   return { isPlayback, isFatalError };
 }
 
+function readPlaybackProgress(rawData: unknown): {
+  progressSeconds: number | null;
+  durationSeconds: number | null;
+  shouldFlush: boolean;
+} {
+  let payload = rawData;
+  if (typeof payload === "string") {
+    try {
+      payload = JSON.parse(payload);
+    } catch {
+      return { progressSeconds: null, durationSeconds: null, shouldFlush: false };
+    }
+  }
+  if (!payload || typeof payload !== "object") {
+    return { progressSeconds: null, durationSeconds: null, shouldFlush: false };
+  }
+
+  const obj = payload as Record<string, unknown>;
+  const nested =
+    obj.data && typeof obj.data === "object"
+      ? (obj.data as Record<string, unknown>)
+      : null;
+  const progressObj =
+    nested?.progress && typeof nested.progress === "object"
+      ? (nested.progress as Record<string, unknown>)
+      : obj.progress && typeof obj.progress === "object"
+        ? (obj.progress as Record<string, unknown>)
+        : null;
+
+  const rawEventName = String(
+    obj.event ?? nested?.event ?? obj.type ?? ""
+  ).toLowerCase();
+  const eventName = rawEventName.replace(
+    /^(cinesrc|vidfast|vidora|vidlink|vidcore):/,
+    ""
+  );
+
+  const rawCurrent =
+    nested?.currentTime ??
+    obj.currentTime ??
+    nested?.time ??
+    obj.time ??
+    nested?.position ??
+    obj.position ??
+    nested?.seconds ??
+    progressObj?.watched;
+
+  const rawDuration =
+    nested?.duration ?? obj.duration ?? progressObj?.duration;
+
+  const progressSeconds =
+    typeof rawCurrent === "number" && Number.isFinite(rawCurrent) && rawCurrent >= 0
+      ? rawCurrent
+      : null;
+  const durationSeconds =
+    typeof rawDuration === "number" && Number.isFinite(rawDuration) && rawDuration > 0
+      ? rawDuration
+      : null;
+
+  const shouldFlush =
+    eventName === "pause" || eventName === "ended" || eventName === "complete";
+
+  return { progressSeconds, durationSeconds, shouldFlush };
+}
+
+function appendStartAtParam(url: string, startAt?: number): string {
+  if (!startAt || !Number.isFinite(startAt) || startAt < 10) return url;
+  try {
+    const parsed = new URL(url);
+    parsed.searchParams.set("startAt", String(Math.floor(startAt)));
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
+
+const PROGRESS_SAVE_INTERVAL_MS = 25000;
+const PROGRESS_MIN_DELTA_SEC = 5;
+
 interface FullscreenDocument extends Document {
   webkitFullscreenElement?: Element | null;
   webkitExitFullscreen?: () => Promise<void> | void;
@@ -174,7 +255,7 @@ function lockLandscapeOrientation() {
   }
 }
 
-function restorePortraitOrientation() {
+function restorePortraitOrientation(forcePortrait = false) {
   if (typeof window === "undefined") return;
   try {
     (window as NextFlixNativeWindow).NextFlixNative?.setLandscape?.(false);
@@ -185,7 +266,7 @@ function restorePortraitOrientation() {
     if (window.matchMedia?.("(pointer: coarse)").matches) {
       const orientation = window.screen
         ?.orientation as LockableOrientation | undefined;
-      if (orientation?.lock) {
+      if (forcePortrait && orientation?.lock) {
         orientation.lock("portrait").catch(() => {
           try {
             orientation.unlock?.();
@@ -202,6 +283,17 @@ function restorePortraitOrientation() {
   }
 }
 
+export interface PlayerTrackingMeta {
+  tmdbId: number;
+  mediaType: "movie" | "tv";
+  title: string;
+  posterPath: string | null;
+  backdropPath: string | null;
+  season?: number;
+  episode?: number;
+  episodeTitle?: string;
+}
+
 interface VidfastPlayerProps {
   /** Primary embed URL fallback */
   embedUrl: string;
@@ -209,6 +301,10 @@ interface VidfastPlayerProps {
   sources?: StreamSourceOption[];
   /** Optional callback fired before switching stream source */
   onSourceChange?: (id: StreamSourceId) => void;
+  /** Optional metadata to save throttled playback progress to MongoDB */
+  tracking?: PlayerTrackingMeta;
+  /** Optional resume timestamp in seconds (passed as ?startAt= on VidLink) */
+  startAt?: number;
   title: string;
   subtitle?: string;
   shareTitle?: string;
@@ -222,6 +318,8 @@ export function VidfastPlayer({
   embedUrl,
   sources,
   onSourceChange,
+  tracking,
+  startAt,
   title,
   subtitle,
   shareTitle,
@@ -230,11 +328,23 @@ export function VidfastPlayer({
   backHref,
   backLabel,
 }: VidfastPlayerProps) {
+  const { user } = useAuth();
   const playerStageRef = useRef<FullscreenDivElement | null>(null);
   const sourceMenuRef = useRef<HTMLDivElement | null>(null);
   const actionsMenuRef = useRef<HTMLDivElement | null>(null);
   const hasLoadedRef = useRef(false);
   const hasPlaybackRef = useRef(false);
+  const latestProgressRef = useRef<{ progress: number; duration: number } | null>(
+    null
+  );
+  const lastSavedRef = useRef<{ progress: number; at: number } | null>(null);
+  const clearedCacheRef = useRef(false);
+  const trackingRef = useRef<PlayerTrackingMeta | undefined>(tracking);
+  useEffect(() => {
+    trackingRef.current = tracking;
+    latestProgressRef.current = null;
+    lastSavedRef.current = null;
+  }, [tracking?.tmdbId, tracking?.mediaType, tracking?.season, tracking?.episode, tracking]);
   const { theme } = useTheme();
   const [reloadKey, setReloadKey] = useState(0);
   const [isTheater, setIsTheater] = useState(false);
@@ -288,7 +398,7 @@ export function VidfastPlayer({
       : (sources?.find((s) => s.id === sourcePreference) ?? sources?.[0]);
 
   const rawActiveUrl = activeSource?.url ?? embedUrl;
-  const activeUrl =
+  const themedActiveUrl =
     activeSource?.id === "vidora" ||
       activeSource?.id === "vidlink" ||
       activeSource?.id === "vidcore"
@@ -298,6 +408,10 @@ export function VidfastPlayer({
         activeSource.id === "vidcore" ? "theme-only" : "full"
       )
       : rawActiveUrl;
+  const activeUrl =
+    activeSource?.id === "vidlink"
+      ? appendStartAtParam(themedActiveUrl, startAt)
+      : themedActiveUrl;
 
   const frameKey = `${activeUrl}-${reloadKey}`;
   const [loadedFrameKey, setLoadedFrameKey] = useState<string | null>(null);
@@ -400,7 +514,75 @@ export function VidfastPlayer({
     };
   }, [activeSource?.id, advanceToNextSource, frameKey, sourcePreference, sources]);
 
-  // Listen to player postMessage signals to lock Auto on playback or fail over on fatal errors
+  const savePlaybackProgress = useCallback(
+    (force = false) => {
+      if (!user) return;
+      const meta = trackingRef.current;
+      const sample = latestProgressRef.current;
+      if (!meta || !sample || sample.progress <= 0) return;
+
+      const now = Date.now();
+      const prev = lastSavedRef.current;
+      if (prev) {
+        if (Math.abs(sample.progress - prev.progress) < PROGRESS_MIN_DELTA_SEC) {
+          return;
+        }
+        if (!force && now - prev.at < PROGRESS_SAVE_INTERVAL_MS) {
+          return;
+        }
+      }
+
+      lastSavedRef.current = { progress: sample.progress, at: now };
+      if (!clearedCacheRef.current) {
+        clearedCacheRef.current = true;
+        clearBecauseYouWatchedCache();
+      }
+
+      fetch("/api/history", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+        body: JSON.stringify({
+          tmdbId: meta.tmdbId,
+          mediaType: meta.mediaType,
+          title: meta.title,
+          posterPath: meta.posterPath,
+          backdropPath: meta.backdropPath,
+          season: meta.season,
+          episode: meta.episode,
+          episodeTitle: meta.episodeTitle,
+          progressSeconds: Math.floor(sample.progress),
+          ...(sample.duration > 0
+            ? { durationSeconds: Math.floor(sample.duration) }
+            : {}),
+        }),
+      }).catch(() => {
+        // Silently ignore background progress sync failures
+      });
+    },
+    [user]
+  );
+
+  // Flush final timestamp on tab hide / page exit
+  useEffect(() => {
+    function handleVisibilityChange() {
+      if (document.visibilityState === "hidden") {
+        savePlaybackProgress(true);
+      }
+    }
+    function handlePageHide() {
+      savePlaybackProgress(true);
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("pagehide", handlePageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("pagehide", handlePageHide);
+      savePlaybackProgress(true);
+    };
+  }, [savePlaybackProgress]);
+
+  // Listen to player postMessage signals to lock Auto on playback, fail over on fatal errors, and sync progress
   useEffect(() => {
     function handlePlayerMessage(event: MessageEvent) {
       const origin = (event.origin || "").toLowerCase();
@@ -427,11 +609,25 @@ export function VidfastPlayer({
           reasonPrefix: "reported a playback error",
         });
       }
+
+      const { progressSeconds, durationSeconds, shouldFlush } =
+        readPlaybackProgress(event.data);
+      if (progressSeconds !== null) {
+        const knownDuration =
+          durationSeconds ?? latestProgressRef.current?.duration ?? 0;
+        latestProgressRef.current = {
+          progress: progressSeconds,
+          duration: knownDuration,
+        };
+        savePlaybackProgress(shouldFlush);
+      } else if (shouldFlush) {
+        savePlaybackProgress(true);
+      }
     }
 
     window.addEventListener("message", handlePlayerMessage);
     return () => window.removeEventListener("message", handlePlayerMessage);
-  }, [advanceToNextSource, sourcePreference]);
+  }, [advanceToNextSource, savePlaybackProgress, sourcePreference]);
 
   // Auto-dismiss status notice after 6s
   useEffect(() => {
@@ -488,6 +684,14 @@ export function VidfastPlayer({
     setSourceMenuOpen((prev) => !prev);
   }
 
+  const isTheaterRef = useRef(false);
+  const wasNativeFullscreenRef = useRef(false);
+  const exitRestoreTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    isTheaterRef.current = isTheater;
+  }, [isTheater]);
+
   // Sync UI state and enforce landscape orientation on BOTH inside-iframe and outside fullscreen
   useEffect(() => {
     const doc = document as FullscreenDocument;
@@ -495,10 +699,30 @@ export function VidfastPlayer({
       const fsEl = doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
       const active = Boolean(fsEl);
       setIsNativeFullscreen(active);
+
+      if (exitRestoreTimerRef.current) {
+        clearTimeout(exitRestoreTimerRef.current);
+        exitRestoreTimerRef.current = null;
+      }
+
       if (active) {
+        wasNativeFullscreenRef.current = true;
         lockLandscapeOrientation();
-      } else {
-        restorePortraitOrientation();
+        return;
+      }
+
+      // Only restore portrait if we genuinely exited an active native fullscreen session
+      // (and debounce briefly so transient iframe fullscreen flickers on tap don't snap vertical)
+      if (wasNativeFullscreenRef.current && !isTheaterRef.current) {
+        wasNativeFullscreenRef.current = false;
+        exitRestoreTimerRef.current = setTimeout(() => {
+          const stillFs = Boolean(
+            doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null
+          );
+          if (!stillFs && !isTheaterRef.current) {
+            restorePortraitOrientation(false);
+          }
+        }, 300);
       }
     }
 
@@ -510,7 +734,13 @@ export function VidfastPlayer({
         "webkitfullscreenchange",
         handleFullscreenChange
       );
-      restorePortraitOrientation();
+      if (exitRestoreTimerRef.current) {
+        clearTimeout(exitRestoreTimerRef.current);
+        exitRestoreTimerRef.current = null;
+      }
+      if (wasNativeFullscreenRef.current || isTheaterRef.current) {
+        restorePortraitOrientation(false);
+      }
     };
   }, []);
 
@@ -539,8 +769,11 @@ export function VidfastPlayer({
 
     if (fsEl || isTheater) {
       setIsTheater(false);
-      // Lock portrait before exiting native fullscreen so mobile browsers snap vertical reliably
-      restorePortraitOrientation();
+      wasNativeFullscreenRef.current = false;
+      if (exitRestoreTimerRef.current) {
+        clearTimeout(exitRestoreTimerRef.current);
+        exitRestoreTimerRef.current = null;
+      }
       if (fsEl) {
         try {
           if (doc.exitFullscreen) {
@@ -552,10 +785,9 @@ export function VidfastPlayer({
           // Ignore exit errors
         }
       }
+      restorePortraitOrientation(true);
       return;
     }
-
-    lockLandscapeOrientation();
 
     const stage = playerStageRef.current;
     if (stage) {
@@ -566,8 +798,10 @@ export function VidfastPlayer({
           await stage.webkitRequestFullscreen();
         } else {
           setIsTheater(true);
+          lockLandscapeOrientation();
           return;
         }
+        wasNativeFullscreenRef.current = true;
         lockLandscapeOrientation();
         return;
       } catch {
@@ -576,6 +810,7 @@ export function VidfastPlayer({
     }
 
     setIsTheater(true);
+    lockLandscapeOrientation();
   }, [isTheater]);
 
   function handleSelectPreference(pref: SourcePreference) {
@@ -867,7 +1102,7 @@ export function VidfastPlayer({
                 type="button"
                 onClick={() => {
                   setIsTheater(false);
-                  restorePortraitOrientation();
+                  restorePortraitOrientation(true);
                 }}
                 aria-label="Exit fullscreen"
                 className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"

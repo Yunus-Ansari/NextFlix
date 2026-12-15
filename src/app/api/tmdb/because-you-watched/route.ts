@@ -21,6 +21,8 @@ interface ContinueWatchingEntry extends HistoryAnchor {
   season?: number;
   episode?: number;
   episodeTitle?: string;
+  progressSeconds?: number;
+  durationSeconds?: number;
 }
 
 /**
@@ -92,7 +94,7 @@ export async function GET(request: NextRequest) {
         .sort({ watchedAt: -1 })
         .limit(12)
         .select(
-          "tmdbId mediaType title posterPath backdropPath season episode episodeTitle"
+          "tmdbId mediaType title posterPath backdropPath season episode episodeTitle progressSeconds durationSeconds"
         )
         .lean(),
       Watchlist.find(watchlistQuery)
@@ -138,6 +140,8 @@ export async function GET(request: NextRequest) {
         season: item.season,
         episode: item.episode,
         episodeTitle: item.episodeTitle,
+        progressSeconds: item.progressSeconds,
+        durationSeconds: item.durationSeconds,
       }));
 
     const historyAnchors: HistoryAnchor[] = recent.map((item) => ({

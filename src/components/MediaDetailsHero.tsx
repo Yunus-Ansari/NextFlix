@@ -188,44 +188,49 @@ export function MediaDetailsHero({
           </div>
 
           <div className="space-y-2.5 md:space-y-4">
-            {/* Refined Highlight Pills: Eyebrow + Gold Score + Language + Frosted Spec Capsule */}
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold md:gap-2 md:text-xs">
-              {unreleased ? (
-                <span className="inline-flex h-[26px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-2.5 text-[10px] font-bold uppercase leading-none tracking-wider text-white shadow-[0_6px_18px_-4px_var(--accent-glow)] md:h-7 md:px-3 md:text-[11px]">
-                  <CalendarClock className="h-3.5 w-3.5" />
-                  Upcoming {mediaType === "tv" ? "Series" : "Movie"}
-                </span>
-              ) : (
-                <span className="inline-flex h-[26px] items-center rounded-full bg-[var(--accent)] px-2.5 text-[10px] font-bold uppercase leading-none tracking-wider text-white shadow-[0_6px_18px_-4px_var(--accent-glow)] md:h-7 md:px-3 md:text-[11px]">
-                  {mediaType === "tv" ? "Series" : "Movie"}
-                </span>
-              )}
+            {/* Refined Highlight Pills: 2 clean balanced rows on mobile, single cohesive row on desktop */}
+            <div className="flex flex-col items-start gap-2 text-[11px] font-semibold md:flex-row md:flex-wrap md:items-center md:gap-2 md:text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
+                {unreleased ? (
+                  <span className="inline-flex h-[26px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-2.5 text-[10px] font-bold uppercase leading-none tracking-wider text-white shadow-[0_6px_18px_-4px_var(--accent-glow)] md:h-7 md:px-3 md:text-[11px]">
+                    <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+                    Upcoming {mediaType === "tv" ? "Series" : "Movie"}
+                  </span>
+                ) : (
+                  <span className="inline-flex h-[26px] shrink-0 items-center whitespace-nowrap rounded-full bg-[var(--accent)] px-2.5 text-[10px] font-bold uppercase leading-none tracking-wider text-white shadow-[0_6px_18px_-4px_var(--accent-glow)] md:h-7 md:px-3 md:text-[11px]">
+                    {mediaType === "tv" ? "Series" : "Movie"}
+                  </span>
+                )}
 
-              {voteAverage > 0 && (
-                <span className="inline-flex h-[26px] items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/15 px-2.5 leading-none text-amber-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-md md:h-7">
-                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                  <span>{voteAverage.toFixed(1)}</span>
-                </span>
-              )}
+                {voteAverage > 0 && (
+                  <span className="inline-flex h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-400/30 bg-amber-400/15 px-2.5 leading-none text-amber-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-md md:h-7">
+                    <Star className="h-3 w-3 shrink-0 fill-amber-400 text-amber-400 md:h-3.5 md:w-3.5" />
+                    <span>{voteAverage.toFixed(1)}</span>
+                  </span>
+                )}
 
-              {language && (
-                <span className="inline-flex h-[26px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-2.5 leading-none text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-md md:h-7 md:px-3">
-                  <Globe className="h-3 w-3 shrink-0 text-white/75" />
-                  <span>{language}</span>
-                </span>
-              )}
+                {language && (
+                  <span className="inline-flex h-[26px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.08] px-2.5 leading-none text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-md md:h-7 md:px-3">
+                    <Globe className="h-3 w-3 shrink-0 text-white/75" />
+                    <span>{language}</span>
+                  </span>
+                )}
+              </div>
 
               {specItems.length > 0 && (
-                <span className="inline-flex min-h-[26px] flex-wrap items-center gap-x-2 gap-y-0.5 rounded-full border border-white/15 bg-white/[0.08] px-3 py-1 leading-none text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-md md:min-h-7 md:px-3.5">
+                <div className="inline-flex h-[26px] max-w-full items-center gap-x-2 overflow-hidden whitespace-nowrap rounded-full border border-white/15 bg-white/[0.08] px-3 leading-none text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-md md:h-7 md:px-3.5">
                   {specItems.map((item, idx) => (
-                    <span key={item} className="inline-flex items-center gap-2 whitespace-nowrap">
+                    <span
+                      key={item}
+                      className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap"
+                    >
                       {idx > 0 && (
-                        <span className="h-1 w-1 rounded-full bg-white/40" />
+                        <span className="h-1 w-1 shrink-0 rounded-full bg-white/40" />
                       )}
                       <span>{item}</span>
                     </span>
                   ))}
-                </span>
+                </div>
               )}
             </div>
 

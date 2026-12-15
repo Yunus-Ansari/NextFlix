@@ -10,6 +10,8 @@ export interface IWatchHistory extends Document {
   season?: number;
   episode?: number;
   episodeTitle?: string;
+  progressSeconds?: number;
+  durationSeconds?: number;
   watchedAt: Date;
 }
 
@@ -53,6 +55,14 @@ const WatchHistorySchema = new Schema<IWatchHistory>(
     },
     episodeTitle: {
       type: String,
+      default: undefined,
+    },
+    progressSeconds: {
+      type: Number,
+      default: undefined,
+    },
+    durationSeconds: {
+      type: Number,
       default: undefined,
     },
     watchedAt: {

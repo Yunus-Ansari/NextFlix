@@ -31,6 +31,8 @@ export async function GET() {
         season: item.season,
         episode: item.episode,
         episodeTitle: item.episodeTitle,
+        progressSeconds: item.progressSeconds,
+        durationSeconds: item.durationSeconds,
         watchedAt: item.watchedAt.toISOString(),
       })),
     });
@@ -82,10 +84,53 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const rawProgress = body.progressSeconds;
+    const rawDuration = body.durationSeconds;
+    const hasProgress =
+      typeof rawProgress === "number" &&
+      Number.isFinite(rawProgress) &&
+      rawProgress >= 0;
+    const hasDuration =
+      typeof rawDuration === "number" &&
+      Number.isFinite(rawDuration) &&
+      rawDuration > 0;
+
+    if (hasProgress) {
+      const clampedDuration = hasDuration ? Math.round(rawDuration) : undefined;
+      const clampedProgress =
+        clampedDuration !== undefined
+          ? Math.min(Math.round(rawProgress), clampedDuration)
+          : Math.round(rawProgress);
+      updateDoc.progressSeconds = clampedProgress;
+      if (clampedDuration !== undefined) {
+        updateDoc.durationSeconds = clampedDuration;
+      }
+    }
+
     await connectToDatabase();
+
+    // If user switches to a different TV episode without explicit progress, reset old episode's timestamp
+    let unsetDoc: Record<string, 1> | undefined;
+    if (mediaType === "tv" && !hasProgress) {
+      const existing = await WatchHistory.findOne({
+        userId: user.id,
+        tmdbId,
+        mediaType,
+      })
+        .select("season episode")
+        .lean();
+      if (
+        existing &&
+        (existing.season !== updateDoc.season ||
+          existing.episode !== updateDoc.episode)
+      ) {
+        unsetDoc = { progressSeconds: 1, durationSeconds: 1 };
+      }
+    }
+
     await WatchHistory.findOneAndUpdate(
       { userId: user.id, tmdbId, mediaType },
-      { $set: updateDoc },
+      unsetDoc ? { $set: updateDoc, $unset: unsetDoc } : { $set: updateDoc },
       { upsert: true, returnDocument: "after" }
     );
 

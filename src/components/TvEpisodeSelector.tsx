@@ -18,6 +18,7 @@ interface TvEpisodeSelectorProps {
   initialSeason: number;
   initialEpisode: number;
   initialSeasonDetails: SeasonDetails | null;
+  startAt?: number;
   releaseDate?: string | null;
   voteAverage: number;
   metaText: string;
@@ -112,6 +113,7 @@ export function TvEpisodeSelector({
   initialSeason,
   initialEpisode,
   initialSeasonDetails,
+  startAt,
   releaseDate,
   voteAverage,
   metaText,
@@ -236,6 +238,21 @@ export function TvEpisodeSelector({
       <VidfastPlayer
         embedUrl={embedUrl}
         sources={sources}
+        startAt={
+          displaySeason === initialSeason && displayEpisode === initialEpisode
+            ? startAt
+            : undefined
+        }
+        tracking={{
+          tmdbId: tvId,
+          mediaType: "tv",
+          title: showName,
+          posterPath,
+          backdropPath,
+          season: displaySeason,
+          episode: displayEpisode,
+          episodeTitle: activeEpisodeObj?.name,
+        }}
         onSourceChange={() => {
           setPlayerSeason(displaySeason);
           setPlayerEpisode(displayEpisode);

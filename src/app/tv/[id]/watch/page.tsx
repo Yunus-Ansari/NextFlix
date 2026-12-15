@@ -7,7 +7,7 @@ import { getTvDetails, getTvSeasonDetails } from "@/lib/tmdb";
 
 interface TvWatchPageProps {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ s?: string; e?: string }>;
+  searchParams: Promise<{ s?: string; e?: string; t?: string }>;
 }
 
 /**
@@ -42,6 +42,11 @@ export default async function TvWatchPage({
 
   const parsedSeason = Number(query.s);
   const parsedEpisode = Number(query.e);
+  const parsedStartAt = Number(query.t);
+  const startAt =
+    Number.isFinite(parsedStartAt) && parsedStartAt >= 10
+      ? Math.floor(parsedStartAt)
+      : undefined;
   const initialSeason =
     Number.isInteger(parsedSeason) && parsedSeason >= 0
       ? parsedSeason
@@ -81,6 +86,7 @@ export default async function TvWatchPage({
           initialSeason={initialSeason}
           initialEpisode={initialEpisode}
           initialSeasonDetails={initialSeasonDetails}
+          startAt={startAt}
           releaseDate={show.first_air_date}
           voteAverage={show.vote_average}
           metaText={`${firstYear} · ${seasonLabel}`}

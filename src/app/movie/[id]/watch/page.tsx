@@ -14,14 +14,24 @@ import { getMovieDetails } from "@/lib/tmdb";
 
 interface MovieWatchPageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ t?: string }>;
 }
 
 /**
  * Movie Watch Page (/movie/[id]/watch):
  * Distraction-free player with minimal title strip and More Like This carousel.
  */
-export default async function MovieWatchPage({ params }: MovieWatchPageProps) {
+export default async function MovieWatchPage({
+  params,
+  searchParams,
+}: MovieWatchPageProps) {
   const { id } = await params;
+  const query = await searchParams;
+  const parsedStartAt = Number(query.t);
+  const startAt =
+    Number.isFinite(parsedStartAt) && parsedStartAt >= 10
+      ? Math.floor(parsedStartAt)
+      : undefined;
 
   let movie;
   try {
@@ -67,6 +77,14 @@ export default async function MovieWatchPage({ params }: MovieWatchPageProps) {
         <VidfastPlayer
           embedUrl={embedUrl}
           sources={sources}
+          startAt={startAt}
+          tracking={{
+            tmdbId: movie.id,
+            mediaType: "movie",
+            title: movie.title,
+            posterPath: movie.poster_path,
+            backdropPath: movie.backdrop_path,
+          }}
           title={movie.title}
           subtitle={movie.tagline || `Movie · ${releaseYear}`}
           shareTitle={movie.title}
