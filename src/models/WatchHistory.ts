@@ -84,6 +84,18 @@ WatchHistorySchema.index(
 // Fast lookup for the user's most recently watched title
 WatchHistorySchema.index({ userId: 1, watchedAt: -1 });
 
+// In dev/HMR, re-register if an older cached model is missing newly added progress fields
+const existingModel = mongoose.models.WatchHistory as
+  | Model<IWatchHistory>
+  | undefined;
+if (
+  existingModel &&
+  (!existingModel.schema.path("progressSeconds") ||
+    !existingModel.schema.path("durationSeconds"))
+) {
+  delete mongoose.models.WatchHistory;
+}
+
 export const WatchHistory: Model<IWatchHistory> =
   mongoose.models.WatchHistory ||
   mongoose.model<IWatchHistory>("WatchHistory", WatchHistorySchema);

@@ -139,7 +139,21 @@ function readMessageSignals(rawData: unknown): {
   return { isPlayback, isFatalError };
 }
 
-function readPlaybackProgress(rawData: unknown): {
+function toFiniteNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+function readPlaybackProgress(
+  rawData: unknown,
+  tmdbId?: number,
+  season?: number,
+  episode?: number
+): {
   progressSeconds: number | null;
   durationSeconds: number | null;
   shouldFlush: boolean;
@@ -161,12 +175,37 @@ function readPlaybackProgress(rawData: unknown): {
     obj.data && typeof obj.data === "object"
       ? (obj.data as Record<string, unknown>)
       : null;
+
+  // Support VidLink MEDIA_DATA format: { type: "MEDIA_DATA", data: { [tmdbId]: { progress, show_progress } } }
+  const mediaEntry =
+    nested && tmdbId && nested[String(tmdbId)] && typeof nested[String(tmdbId)] === "object"
+      ? (nested[String(tmdbId)] as Record<string, unknown>)
+      : null;
+  const showProgressMap =
+    mediaEntry?.show_progress && typeof mediaEntry.show_progress === "object"
+      ? (mediaEntry.show_progress as Record<string, unknown>)
+      : null;
+  const episodeEntry =
+    showProgressMap && season && episode
+      ? (showProgressMap[`s${season}e${episode}`] as Record<string, unknown> | undefined)
+      : undefined;
+  const episodeProgressObj =
+    episodeEntry?.progress && typeof episodeEntry.progress === "object"
+      ? (episodeEntry.progress as Record<string, unknown>)
+      : null;
+  const mediaProgressObj =
+    episodeProgressObj ??
+    (mediaEntry?.progress && typeof mediaEntry.progress === "object"
+      ? (mediaEntry.progress as Record<string, unknown>)
+      : null);
+
   const progressObj =
-    nested?.progress && typeof nested.progress === "object"
+    mediaProgressObj ??
+    (nested?.progress && typeof nested.progress === "object"
       ? (nested.progress as Record<string, unknown>)
       : obj.progress && typeof obj.progress === "object"
         ? (obj.progress as Record<string, unknown>)
-        : null;
+        : null);
 
   const rawEventName = String(
     obj.event ?? nested?.event ?? obj.type ?? ""
@@ -176,7 +215,7 @@ function readPlaybackProgress(rawData: unknown): {
     ""
   );
 
-  const rawCurrent =
+  const currentNum = toFiniteNumber(
     nested?.currentTime ??
     obj.currentTime ??
     nested?.time ??
@@ -184,19 +223,17 @@ function readPlaybackProgress(rawData: unknown): {
     nested?.position ??
     obj.position ??
     nested?.seconds ??
-    progressObj?.watched;
+    progressObj?.watched
+  );
 
-  const rawDuration =
-    nested?.duration ?? obj.duration ?? progressObj?.duration;
+  const durationNum = toFiniteNumber(
+    nested?.duration ?? obj.duration ?? progressObj?.duration
+  );
 
   const progressSeconds =
-    typeof rawCurrent === "number" && Number.isFinite(rawCurrent) && rawCurrent >= 0
-      ? rawCurrent
-      : null;
+    currentNum !== null && currentNum >= 0 ? currentNum : null;
   const durationSeconds =
-    typeof rawDuration === "number" && Number.isFinite(rawDuration) && rawDuration > 0
-      ? rawDuration
-      : null;
+    durationNum !== null && durationNum > 0 ? durationNum : null;
 
   const shouldFlush =
     eventName === "pause" || eventName === "ended" || eventName === "complete";
@@ -292,6 +329,8 @@ export interface PlayerTrackingMeta {
   season?: number;
   episode?: number;
   episodeTitle?: string;
+  /** Optional fallback duration in seconds (e.g. TMDB movie.runtime * 60) */
+  durationSeconds?: number;
 }
 
 interface VidfastPlayerProps {
@@ -338,13 +377,19 @@ export function VidfastPlayer({
     null
   );
   const lastSavedRef = useRef<{ progress: number; at: number } | null>(null);
-  const clearedCacheRef = useRef(false);
   const trackingRef = useRef<PlayerTrackingMeta | undefined>(tracking);
+  const trackingKey = tracking
+    ? `${tracking.mediaType}-${tracking.tmdbId}-${tracking.season ?? ""}-${tracking.episode ?? ""}`
+    : "";
+  const prevTrackingKeyRef = useRef(trackingKey);
   useEffect(() => {
     trackingRef.current = tracking;
-    latestProgressRef.current = null;
-    lastSavedRef.current = null;
-  }, [tracking?.tmdbId, tracking?.mediaType, tracking?.season, tracking?.episode, tracking]);
+    if (prevTrackingKeyRef.current !== trackingKey) {
+      prevTrackingKeyRef.current = trackingKey;
+      latestProgressRef.current = null;
+      lastSavedRef.current = null;
+    }
+  });
   const { theme } = useTheme();
   const [reloadKey, setReloadKey] = useState(0);
   const [isTheater, setIsTheater] = useState(false);
@@ -533,10 +578,7 @@ export function VidfastPlayer({
       }
 
       lastSavedRef.current = { progress: sample.progress, at: now };
-      if (!clearedCacheRef.current) {
-        clearedCacheRef.current = true;
-        clearBecauseYouWatchedCache();
-      }
+      clearBecauseYouWatchedCache();
 
       fetch("/api/history", {
         method: "POST",
@@ -611,10 +653,18 @@ export function VidfastPlayer({
       }
 
       const { progressSeconds, durationSeconds, shouldFlush } =
-        readPlaybackProgress(event.data);
+        readPlaybackProgress(
+          event.data,
+          trackingRef.current?.tmdbId,
+          trackingRef.current?.season,
+          trackingRef.current?.episode
+        );
       if (progressSeconds !== null) {
         const knownDuration =
-          durationSeconds ?? latestProgressRef.current?.duration ?? 0;
+          durationSeconds ??
+          latestProgressRef.current?.duration ??
+          trackingRef.current?.durationSeconds ??
+          0;
         latestProgressRef.current = {
           progress: progressSeconds,
           duration: knownDuration,

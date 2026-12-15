@@ -84,6 +84,8 @@ export default async function MovieWatchPage({
             title: movie.title,
             posterPath: movie.poster_path,
             backdropPath: movie.backdrop_path,
+            durationSeconds:
+              movie.runtime && movie.runtime > 0 ? movie.runtime * 60 : undefined,
           }}
           title={movie.title}
           subtitle={movie.tagline || `Movie · ${releaseYear}`}

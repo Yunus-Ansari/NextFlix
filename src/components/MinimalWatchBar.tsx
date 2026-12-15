@@ -110,8 +110,12 @@ export function MinimalWatchBar({
         )}
       </div>
 
-      {/* Balanced Quick Action Pills */}
-      <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)]/70 pt-3">
+      {/* Balanced Quick Action Grid on mobile (2x2 or 2+1 full-width), clean row on desktop */}
+      <div
+        className={`grid grid-cols-2 gap-2 border-t border-[var(--border-subtle)]/70 pt-3 sm:flex sm:flex-wrap sm:items-center [&>*]:min-h-[42px] [&>*]:w-full [&>*]:justify-center [&>*]:whitespace-nowrap sm:[&>*]:min-h-[40px] sm:[&>*]:w-auto ${
+          trailerKey ? "" : "[&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1"
+        }`}
+      >
         <WatchlistButton
           tmdbId={tmdbId}
           mediaType={mediaType}
@@ -134,9 +138,9 @@ export function MinimalWatchBar({
 
         <Link
           href={detailsHref}
-          className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] sm:text-sm"
+          className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] sm:min-h-[40px] sm:text-sm"
         >
-          <Info className="h-4 w-4 text-[var(--accent)]" />
+          <Info className="h-4 w-4 shrink-0 text-[var(--accent)]" />
           <span>Full Details</span>
         </Link>
       </div>

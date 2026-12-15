@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { getTodayIsoDate } from "@/lib/media";
 import { connectToDatabase } from "@/lib/mongodb";
-import { getRecommendations } from "@/lib/tmdb";
+import {
+  getRecommendations,
+  getTvDetails,
+  getTvSeasonDetails,
+} from "@/lib/tmdb";
 import { WatchHistory } from "@/models/WatchHistory";
 import { Watchlist } from "@/models/Watchlist";
 import type { MediaItem } from "@/types/tmdb";
@@ -23,6 +28,63 @@ interface ContinueWatchingEntry extends HistoryAnchor {
   episodeTitle?: string;
   progressSeconds?: number;
   durationSeconds?: number;
+  isNextEpisode?: boolean;
+}
+
+function isEpisodeReleased(
+  airDate: string | null | undefined,
+  todayIso: string
+): boolean {
+  if (!airDate) return false;
+  return airDate <= todayIso;
+}
+
+async function resolveNextAiredEpisode(
+  tmdbId: number,
+  currentSeason: number,
+  currentEpisode: number,
+  todayIso: string
+): Promise<{ season: number; episode: number; episodeTitle?: string } | null> {
+  try {
+    const seasonData = await getTvSeasonDetails(tmdbId, currentSeason);
+    const nextInSeason = seasonData.episodes.find(
+      (ep) =>
+        ep.episode_number === currentEpisode + 1 &&
+        isEpisodeReleased(ep.air_date, todayIso)
+    );
+    if (nextInSeason) {
+      return {
+        season: currentSeason,
+        episode: nextInSeason.episode_number,
+        episodeTitle: nextInSeason.name || undefined,
+      };
+    }
+
+    // End of season — check if there is a next regular season with an aired Episode 1
+    const show = await getTvDetails(tmdbId);
+    const nextSeasonSummary = show.seasons
+      .filter((s) => s.season_number > currentSeason && s.episode_count > 0)
+      .sort((a, b) => a.season_number - b.season_number)[0];
+
+    if (!nextSeasonSummary) return null;
+
+    const nextSeasonData = await getTvSeasonDetails(
+      tmdbId,
+      nextSeasonSummary.season_number
+    );
+    const firstEp = nextSeasonData.episodes.find(
+      (ep) => ep.episode_number >= 1 && isEpisodeReleased(ep.air_date, todayIso)
+    );
+    if (!firstEp) return null;
+
+    return {
+      season: nextSeasonSummary.season_number,
+      episode: firstEp.episode_number,
+      episodeTitle: firstEp.name || undefined,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -129,20 +191,61 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const continueWatching: ContinueWatchingEntry[] = recent
-      .slice(0, MAX_CONTINUE_WATCHING)
-      .map((item) => ({
-        tmdbId: item.tmdbId,
-        mediaType: item.mediaType,
-        title: item.title,
-        posterPath: item.posterPath ?? null,
-        backdropPath: item.backdropPath ?? null,
-        season: item.season,
-        episode: item.episode,
-        episodeTitle: item.episodeTitle,
-        progressSeconds: item.progressSeconds,
-        durationSeconds: item.durationSeconds,
-      }));
+    const todayIso = getTodayIsoDate();
+
+    const resolvedContinueWatching = await Promise.all(
+      recent.map(async (item): Promise<ContinueWatchingEntry | null> => {
+        const isFinished =
+          typeof item.durationSeconds === "number" &&
+          item.durationSeconds > 0 &&
+          typeof item.progressSeconds === "number" &&
+          item.progressSeconds > 0 &&
+          item.progressSeconds / item.durationSeconds >= 0.92;
+
+        if (!isFinished) {
+          return {
+            tmdbId: item.tmdbId,
+            mediaType: item.mediaType,
+            title: item.title,
+            posterPath: item.posterPath ?? null,
+            backdropPath: item.backdropPath ?? null,
+            season: item.season,
+            episode: item.episode,
+            episodeTitle: item.episodeTitle,
+            progressSeconds: item.progressSeconds,
+            durationSeconds: item.durationSeconds,
+          };
+        }
+
+        // Movies that are >= 92% watched leave Continue Watching
+        if (item.mediaType !== "tv") return null;
+
+        // TV episodes that are >= 92% watched auto-advance to the next aired episode
+        const nextEp = await resolveNextAiredEpisode(
+          item.tmdbId,
+          item.season ?? 1,
+          item.episode ?? 1,
+          todayIso
+        );
+        if (!nextEp) return null;
+
+        return {
+          tmdbId: item.tmdbId,
+          mediaType: "tv",
+          title: item.title,
+          posterPath: item.posterPath ?? null,
+          backdropPath: item.backdropPath ?? null,
+          season: nextEp.season,
+          episode: nextEp.episode,
+          episodeTitle: nextEp.episodeTitle,
+          isNextEpisode: true,
+        };
+      })
+    );
+
+    const continueWatching: ContinueWatchingEntry[] = resolvedContinueWatching
+      .filter((entry): entry is ContinueWatchingEntry => entry !== null)
+      .slice(0, MAX_CONTINUE_WATCHING);
 
     const historyAnchors: HistoryAnchor[] = recent.map((item) => ({
       tmdbId: item.tmdbId,

@@ -29,6 +29,18 @@ function formatRemainingTime(remainingSeconds: number): string {
 }
 
 export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
+  const activeItems = items.filter((item) => {
+    if (
+      typeof item.durationSeconds === "number" &&
+      item.durationSeconds > 0 &&
+      typeof item.progressSeconds === "number" &&
+      item.progressSeconds > 0
+    ) {
+      return item.progressSeconds / item.durationSeconds < 0.92;
+    }
+    return true;
+  });
+
   const {
     stripRef,
     canScrollLeft,
@@ -37,9 +49,9 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
     onMouseDown,
     onClickCapture,
     scrollByDirection,
-  } = useHorizontalStrip(items.length);
+  } = useHorizontalStrip(activeItems.length);
 
-  if (items.length === 0) return null;
+  if (activeItems.length === 0) return null;
 
   return (
     <section className="my-8">
@@ -91,7 +103,7 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
         onDragStart={(e) => e.preventDefault()}
         className="flex cursor-grab select-none gap-3.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing sm:gap-4"
       >
-        {items.map((item) => {
+        {activeItems.map((item) => {
           const isTv = item.mediaType === "tv";
           const hasDuration =
             typeof item.durationSeconds === "number" && item.durationSeconds > 0;
@@ -127,9 +139,9 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
             : null;
 
           const baseMeta = isTv
-            ? `S${item.season ?? 1} E${item.episode ?? 1}${
-                item.episodeTitle ? ` · ${item.episodeTitle}` : ""
-              }`
+            ? `${item.isNextEpisode ? "Up Next · " : ""}S${item.season ?? 1} E${
+                item.episode ?? 1
+              }${item.episodeTitle ? ` · ${item.episodeTitle}` : ""}`
             : isFinished
             ? "Watch Again"
             : "Resume Movie";
@@ -173,15 +185,25 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
                   <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
                 </span>
 
-                {/* Real progress bar along bottom (only shown when player reported real progress) */}
-                {hasRealProgress && (
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-white/25">
-                    <div
-                      className="h-full rounded-r-full bg-[var(--accent)] transition-[width] duration-300"
-                      style={{ width: `${isFinished ? 100 : progressPercent}%` }}
-                    />
-                  </div>
-                )}
+                {/* Progress bar along bottom (real percentage when saved, subtle starter tick otherwise) */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-white/25">
+                  <div
+                    className={`h-full rounded-r-full transition-[width] duration-300 ${
+                      hasRealProgress
+                        ? "bg-[var(--accent)]"
+                        : "bg-[var(--accent)]/60"
+                    }`}
+                    style={{
+                      width: `${
+                        hasRealProgress
+                          ? isFinished
+                            ? 100
+                            : progressPercent
+                          : 6
+                      }%`,
+                    }}
+                  />
+                </div>
               </div>
 
               <div className="mt-2 px-0.5">

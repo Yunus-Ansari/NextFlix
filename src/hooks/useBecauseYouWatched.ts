@@ -18,6 +18,7 @@ export interface ContinueWatchingItem extends BecauseYouWatchedSource {
   episodeTitle?: string;
   progressSeconds?: number;
   durationSeconds?: number;
+  isNextEpisode?: boolean;
 }
 
 export interface BecauseYouWatchedSection {

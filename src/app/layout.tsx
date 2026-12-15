@@ -48,7 +48,10 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="flex min-h-dvh flex-col bg-[var(--bg-app)] font-sans text-[var(--text-primary)] antialiased">
+      <body
+        className="flex min-h-dvh flex-col bg-[var(--bg-app)] font-sans text-[var(--text-primary)] antialiased"
+        suppressHydrationWarning
+      >
         <ThemeProvider>
           <AuthProvider>
             <Suspense fallback={null}>
