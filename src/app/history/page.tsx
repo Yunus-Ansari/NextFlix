@@ -12,6 +12,7 @@ import {
   Info,
   Loader2,
   Play,
+  RotateCcw,
   Star,
   Trash2,
   Tv,
@@ -32,6 +33,9 @@ export interface HistoryEntry {
   season?: number;
   episode?: number;
   episodeTitle?: string;
+  progressSeconds?: number;
+  durationSeconds?: number;
+  isCompleted?: boolean;
   watchedAt: string;
 }
 
@@ -54,6 +58,7 @@ interface LibraryCardProps {
   playHref: string;
   detailsHref: string;
   playLabel: string;
+  isRewatch?: boolean;
   badgeLabel: string;
   subtitle?: string;
   metaRight: React.ReactNode;
@@ -68,6 +73,7 @@ function LibraryCard({
   playHref,
   detailsHref,
   playLabel,
+  isRewatch = false,
   badgeLabel,
   subtitle,
   metaRight,
@@ -129,7 +135,11 @@ function LibraryCard({
             href={playHref}
             className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-bold text-white shadow-[0_6px_18px_-4px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] active:scale-[0.98]"
           >
-            <Play className="h-3.5 w-3.5 fill-white" />
+            {isRewatch ? (
+              <RotateCcw className="h-3.5 w-3.5" />
+            ) : (
+              <Play className="h-3.5 w-3.5 fill-white" />
+            )}
             {playLabel}
           </Link>
           <Link
@@ -411,10 +421,37 @@ function LibraryContent() {
                 {filteredHistory.map((item) => {
                   const season = item.season || 1;
                   const episode = item.episode || 1;
-                  const resumeHref =
+                  const hasDuration =
+                    typeof item.durationSeconds === "number" &&
+                    item.durationSeconds > 0;
+                  const rawProgress =
+                    typeof item.progressSeconds === "number" &&
+                    item.progressSeconds >= 0
+                      ? item.progressSeconds
+                      : 0;
+                  const isEpisodeFinished =
+                    hasDuration && rawProgress / item.durationSeconds! >= 0.92;
+                  const isFullyWatched =
+                    item.mediaType === "movie"
+                      ? Boolean(item.isCompleted) || isEpisodeFinished
+                      : Boolean(item.isCompleted);
+                  const resumeSec =
+                    !isFullyWatched &&
+                    !isEpisodeFinished &&
+                    hasDuration &&
+                    rawProgress >= 10
+                      ? Math.floor(rawProgress)
+                      : undefined;
+
+                  const baseHref =
                     item.mediaType === "tv"
-                      ? `/tv/${item.tmdbId}/watch?s=${season}&e=${episode}`
+                      ? isFullyWatched
+                        ? `/tv/${item.tmdbId}/watch?s=1&e=1`
+                        : `/tv/${item.tmdbId}/watch?s=${season}&e=${episode}`
                       : `/movie/${item.tmdbId}/watch`;
+                  const resumeHref = resumeSec
+                    ? `${baseHref}${item.mediaType === "tv" ? "&" : "?"}t=${resumeSec}`
+                    : baseHref;
                   const detailsHref =
                     item.mediaType === "tv"
                       ? `/tv/${item.tmdbId}?s=${season}&e=${episode}`
@@ -428,9 +465,14 @@ function LibraryContent() {
                       posterPath={item.posterPath}
                       playHref={resumeHref}
                       detailsHref={detailsHref}
-                      playLabel="Resume"
+                      playLabel={isFullyWatched ? "Watch Again" : "Resume"}
+                      isRewatch={isFullyWatched}
                       badgeLabel={
-                        item.mediaType === "tv"
+                        isFullyWatched
+                          ? item.mediaType === "tv"
+                            ? "Completed"
+                            : "Watched"
+                          : item.mediaType === "tv"
                           ? `S${season} E${episode}`
                           : "Movie"
                       }

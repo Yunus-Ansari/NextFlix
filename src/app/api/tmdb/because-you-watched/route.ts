@@ -156,7 +156,7 @@ export async function GET(request: NextRequest) {
         .sort({ watchedAt: -1 })
         .limit(12)
         .select(
-          "tmdbId mediaType title posterPath backdropPath season episode episodeTitle progressSeconds durationSeconds"
+          "tmdbId mediaType title posterPath backdropPath season episode episodeTitle progressSeconds durationSeconds isCompleted"
         )
         .lean(),
       Watchlist.find(watchlistQuery)
@@ -227,7 +227,21 @@ export async function GET(request: NextRequest) {
           item.episode ?? 1,
           todayIso
         );
-        if (!nextEp) return null;
+        if (!nextEp) {
+          if (!item.isCompleted) {
+            WatchHistory.updateOne(
+              { _id: item._id },
+              { $set: { isCompleted: true } }
+            ).catch(() => {});
+          }
+          return null;
+        }
+        if (item.isCompleted) {
+          WatchHistory.updateOne(
+            { _id: item._id },
+            { $set: { isCompleted: false } }
+          ).catch(() => {});
+        }
 
         return {
           tmdbId: item.tmdbId,

@@ -12,6 +12,7 @@ export interface IWatchHistory extends Document {
   episodeTitle?: string;
   progressSeconds?: number;
   durationSeconds?: number;
+  isCompleted?: boolean;
   watchedAt: Date;
 }
 
@@ -65,6 +66,10 @@ const WatchHistorySchema = new Schema<IWatchHistory>(
       type: Number,
       default: undefined,
     },
+    isCompleted: {
+      type: Boolean,
+      default: undefined,
+    },
     watchedAt: {
       type: Date,
       default: Date.now,
@@ -91,7 +96,8 @@ const existingModel = mongoose.models.WatchHistory as
 if (
   existingModel &&
   (!existingModel.schema.path("progressSeconds") ||
-    !existingModel.schema.path("durationSeconds"))
+    !existingModel.schema.path("durationSeconds") ||
+    !existingModel.schema.path("isCompleted"))
 ) {
   delete mongoose.models.WatchHistory;
 }

@@ -33,6 +33,7 @@ export async function GET() {
         episodeTitle: item.episodeTitle,
         progressSeconds: item.progressSeconds,
         durationSeconds: item.durationSeconds,
+        isCompleted: Boolean(item.isCompleted),
         watchedAt: item.watchedAt.toISOString(),
       })),
     });
@@ -104,6 +105,11 @@ export async function POST(request: NextRequest) {
       updateDoc.progressSeconds = clampedProgress;
       if (clampedDuration !== undefined) {
         updateDoc.durationSeconds = clampedDuration;
+        if (mediaType === "movie") {
+          updateDoc.isCompleted = clampedProgress / clampedDuration >= 0.92;
+        } else if (clampedProgress / clampedDuration < 0.92) {
+          updateDoc.isCompleted = false;
+        }
       }
     }
 
@@ -124,7 +130,7 @@ export async function POST(request: NextRequest) {
         (existing.season !== updateDoc.season ||
           existing.episode !== updateDoc.episode)
       ) {
-        unsetDoc = { progressSeconds: 1, durationSeconds: 1 };
+        unsetDoc = { progressSeconds: 1, durationSeconds: 1, isCompleted: 1 };
       }
     }
 
