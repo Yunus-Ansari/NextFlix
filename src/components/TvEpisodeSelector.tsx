@@ -33,7 +33,7 @@ function parseNonNegativeInt(value: unknown): number | null {
 }
 
 /**
- * Extracts { season, episode } from VidFast / CineSrc / Vidora / VixSrc postMessage payloads
+ * Extracts { season, episode } from VidFast / CineSrc / Vidora / VidLink / VidCore postMessage payloads
  * when the user advances episodes using controls inside the iframe.
  */
 function extractEpisodeFromMessage(
@@ -63,15 +63,15 @@ function extractEpisodeFromMessage(
     if (mediaEntry && typeof mediaEntry === "object") {
       const s = parseNonNegativeInt(
         mediaEntry.last_season_watched ??
-          mediaEntry.season ??
-          mediaEntry.currentSeason ??
-          mediaEntry.s
+        mediaEntry.season ??
+        mediaEntry.currentSeason ??
+        mediaEntry.s
       );
       const e = parseNonNegativeInt(
         mediaEntry.last_episode_watched ??
-          mediaEntry.episode ??
-          mediaEntry.currentEpisode ??
-          mediaEntry.e
+        mediaEntry.episode ??
+        mediaEntry.currentEpisode ??
+        mediaEntry.e
       );
       if (s !== null && e !== null && e >= 1) return { season: s, episode: e };
     }
@@ -80,19 +80,19 @@ function extractEpisodeFromMessage(
   const candidate = nested ?? obj;
   const s = parseNonNegativeInt(
     candidate.season ??
-      candidate.seasonNumber ??
-      candidate.currentSeason ??
-      candidate.last_season_watched ??
-      candidate.s ??
-      obj.season
+    candidate.seasonNumber ??
+    candidate.currentSeason ??
+    candidate.last_season_watched ??
+    candidate.s ??
+    obj.season
   );
   const e = parseNonNegativeInt(
     candidate.episode ??
-      candidate.episodeNumber ??
-      candidate.currentEpisode ??
-      candidate.last_episode_watched ??
-      candidate.e ??
-      obj.episode
+    candidate.episodeNumber ??
+    candidate.currentEpisode ??
+    candidate.last_episode_watched ??
+    candidate.e ??
+    obj.episode
   );
 
   if (s !== null && e !== null && e >= 1) {
@@ -150,7 +150,7 @@ export function TvEpisodeSelector({
     }
   }, []);
 
-  // Listen for episode changes emitted by VidFast / CineSrc / Vidora / VixSrc inside the iframe
+  // Listen for episode changes emitted by VidFast / CineSrc / Vidora / VidLink / VidCore inside the iframe
   useEffect(() => {
     function handleEmbedMessage(event: MessageEvent) {
       const origin = (event.origin || "").toLowerCase();
@@ -158,7 +158,8 @@ export function TvEpisodeSelector({
         !origin.includes("vidfast") &&
         !origin.includes("cinesrc") &&
         !origin.includes("vidora") &&
-        !origin.includes("vixsrc")
+        !origin.includes("vidlink") &&
+        !origin.includes("vidcore")
       ) {
         return;
       }
@@ -246,9 +247,8 @@ export function TvEpisodeSelector({
             : `Season ${displaySeason}, Episode ${displayEpisode}`
         }
         shareTitle={showName}
-        shareSubtitle={`S${displaySeason} E${displayEpisode}${
-          activeEpisodeObj?.name ? ` · ${activeEpisodeObj.name}` : ""
-        }`}
+        shareSubtitle={`S${displaySeason} E${displayEpisode}${activeEpisodeObj?.name ? ` · ${activeEpisodeObj.name}` : ""
+          }`}
         sharePath={`/tv/${tvId}/watch?s=${displaySeason}&e=${displayEpisode}`}
         backHref={`/tv/${tvId}`}
         backLabel={`Back to ${showName}`}
@@ -265,9 +265,8 @@ export function TvEpisodeSelector({
         releaseDate={releaseDate}
         voteAverage={voteAverage}
         metaText={metaText}
-        episodeLabel={`S${displaySeason} E${displayEpisode}${
-          activeEpisodeObj?.name ? ` · ${activeEpisodeObj.name}` : ""
-        }`}
+        episodeLabel={`S${displaySeason} E${displayEpisode}${activeEpisodeObj?.name ? ` · ${activeEpisodeObj.name}` : ""
+          }`}
         genres={genres}
         trailerKey={trailerKey}
         detailsHref={`/tv/${tvId}`}

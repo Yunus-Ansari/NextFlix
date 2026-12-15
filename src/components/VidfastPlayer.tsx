@@ -35,15 +35,43 @@ const AUTO_FAILOVER_TIMEOUT_MS = 8500;
 const AUTO_STARTUP_TIMEOUT_MS = 16000;
 const AUTO_VIDFAST_STARTUP_TIMEOUT_MS = 22000;
 
-const SOURCE_META: Partial<Record<StreamSourceId, { badge: string }>> = {
-  vidfast: { badge: "4K · Multi" },
-  cinesrc: { badge: "Mobile Fast" },
-  vidora: { badge: "Theme Sync" },
-  vixsrc: { badge: "Alt Mirror" },
+const PRIMARY_TAG_STYLE =
+  "border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent-text)]";
+
+const DEFAULT_TAG_STYLE =
+  "border-[var(--border-subtle)] bg-[var(--bg-app)]/70 text-[var(--text-muted)]";
+
+interface SourceMeta {
+  badge: string;
+  tags: string[];
+}
+
+const SOURCE_META: Partial<Record<StreamSourceId, SourceMeta>> = {
+  vidfast: {
+    badge: "4K · Multi",
+    tags: ["4K", "Multi-Sub", "Sync"],
+  },
+  cinesrc: {
+    badge: "Mobile Fast",
+    tags: ["Fast", "HD", "Auto-Next"],
+  },
+  vidora: {
+    badge: "Theme Sync",
+    tags: ["Theme", "Autoplay", "Next Ep"],
+  },
+  vidlink: {
+    badge: "HD · Multi",
+    tags: ["HD", "Theme", "Multi-Sub"],
+  },
+  vidcore: {
+    badge: "Multi-Lang",
+    tags: ["Multi-Lang", "Theme", "Autoplay"],
+  },
 };
 
-const DEFAULT_SOURCE_META = {
+const DEFAULT_SOURCE_META: SourceMeta = {
   badge: "Mirror",
+  tags: ["Mirror"],
 };
 
 type SourcePreference = "auto" | StreamSourceId;
@@ -53,7 +81,8 @@ function isValidStreamSource(value: unknown): value is StreamSourceId {
     value === "vidfast" ||
     value === "cinesrc" ||
     value === "vidora" ||
-    value === "vixsrc"
+    value === "vidlink" ||
+    value === "vidcore"
   );
 }
 
@@ -83,7 +112,7 @@ function readMessageSignals(rawData: unknown): {
     obj.event ?? nested?.event ?? obj.type ?? ""
   ).toLowerCase();
   const eventName = rawEventName.replace(
-    /^(cinesrc|vidfast|vidora|vixsrc):/,
+    /^(cinesrc|vidfast|vidora|vidlink|vidcore):/,
     ""
   );
   const code = String(obj.code ?? nested?.code ?? "").toLowerCase();
@@ -138,7 +167,7 @@ function lockLandscapeOrientation() {
     if (window.matchMedia?.("(pointer: coarse)").matches) {
       const orientation = window.screen
         ?.orientation as LockableOrientation | undefined;
-      orientation?.lock?.("landscape")?.catch(() => {});
+      orientation?.lock?.("landscape")?.catch(() => { });
     }
   } catch {
     // Ignore browsers that block orientation lock
@@ -260,12 +289,14 @@ export function VidfastPlayer({
 
   const rawActiveUrl = activeSource?.url ?? embedUrl;
   const activeUrl =
-    activeSource?.id === "vidora" || activeSource?.id === "vixsrc"
+    activeSource?.id === "vidora" ||
+      activeSource?.id === "vidlink" ||
+      activeSource?.id === "vidcore"
       ? applyPlayerThemeParams(
-          rawActiveUrl,
-          THEME_PLAYER_COLORS[theme],
-          activeSource.id === "vidora"
-        )
+        rawActiveUrl,
+        THEME_PLAYER_COLORS[theme],
+        activeSource.id === "vidcore" ? "theme-only" : "full"
+      )
       : rawActiveUrl;
 
   const frameKey = `${activeUrl}-${reloadKey}`;
@@ -377,7 +408,8 @@ export function VidfastPlayer({
         !origin.includes("vidfast") &&
         !origin.includes("cinesrc") &&
         !origin.includes("vidora") &&
-        !origin.includes("vixsrc")
+        !origin.includes("vidlink") &&
+        !origin.includes("vidcore")
       ) {
         return;
       }
@@ -598,14 +630,12 @@ export function VidfastPlayer({
     >
       {/* Player Header Bar: Single-row Back pill on left + Stream controls on right */}
       <div
-        className={`relative z-20 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 sm:px-4 ${
-          isTheater ? "" : "sm:rounded-t-2xl"
-        }`}
+        className={`relative z-20 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 sm:px-4 ${isTheater ? "" : "sm:rounded-t-2xl"
+          }`}
       >
         <div
-          className={`flex items-center gap-2 ${
-            backHref && !isTheater ? "shrink-0" : "min-w-0"
-          }`}
+          className={`flex items-center gap-2 ${backHref && !isTheater ? "shrink-0" : "min-w-0"
+            }`}
         >
           {backHref && !isTheater ? (
             <Link
@@ -637,11 +667,10 @@ export function VidfastPlayer({
                 aria-haspopup="dialog"
                 aria-expanded={sourceMenuOpen}
                 aria-label="Select stream source"
-                className={`group flex h-10 max-w-[180px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition sm:max-w-none sm:gap-2 ${
-                  sourceMenuOpen
-                    ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)] shadow-[0_0_20px_-6px_var(--accent-glow)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent)]/60"
-                }`}
+                className={`group flex h-10 max-w-[180px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition sm:max-w-none sm:gap-2 ${sourceMenuOpen
+                  ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)] shadow-[0_0_20px_-6px_var(--accent-glow)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent)]/60"
+                  }`}
               >
                 <span className="relative flex h-2 w-2 shrink-0">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
@@ -667,9 +696,8 @@ export function VidfastPlayer({
                 )}
 
                 <ChevronDown
-                  className={`h-3.5 w-3.5 shrink-0 text-[var(--text-muted)] transition-transform duration-200 ${
-                    sourceMenuOpen ? "rotate-180 text-[var(--accent)]" : ""
-                  }`}
+                  className={`h-3.5 w-3.5 shrink-0 text-[var(--text-muted)] transition-transform duration-200 ${sourceMenuOpen ? "rotate-180 text-[var(--accent)]" : ""
+                    }`}
                 />
               </button>
 
@@ -678,7 +706,7 @@ export function VidfastPlayer({
                 <div
                   role="dialog"
                   aria-label="Stream sources"
-                  className="absolute right-0 top-full z-40 mt-2.5 w-[356px] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)]/96 shadow-[0_24px_60px_-14px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
+                  className="absolute right-0 top-full z-40 mt-2.5 w-[372px] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)]/96 shadow-[0_24px_60px_-14px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
                 >
                   <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5">
                     <div className="flex items-center gap-2">
@@ -697,19 +725,17 @@ export function VidfastPlayer({
                     <button
                       type="button"
                       onClick={() => handleSelectPreference("auto")}
-                      className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 text-left transition ${
-                        sourcePreference === "auto"
-                          ? "border-[var(--accent)]/60 bg-gradient-to-r from-[var(--accent-soft)] to-transparent text-[var(--text-primary)] shadow-sm"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 text-[var(--text-primary)] hover:border-[var(--accent)]/40"
-                      }`}
+                      className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 text-left transition ${sourcePreference === "auto"
+                        ? "border-[var(--accent)]/60 bg-gradient-to-r from-[var(--accent-soft)] to-transparent text-[var(--text-primary)] shadow-sm"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 text-[var(--text-primary)] hover:border-[var(--accent)]/40"
+                        }`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <div
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                            sourcePreference === "auto"
-                              ? "bg-[var(--accent)] text-white"
-                              : "bg-[var(--bg-elevated)] text-[var(--accent)]"
-                          }`}
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${sourcePreference === "auto"
+                            ? "bg-[var(--accent)] text-white"
+                            : "bg-[var(--bg-elevated)] text-[var(--accent)]"
+                            }`}
                         >
                           <Zap className="h-4 w-4" />
                         </div>
@@ -748,20 +774,19 @@ export function VidfastPlayer({
                             key={src.id}
                             type="button"
                             onClick={() => handleSelectPreference(src.id)}
-                            className={`flex cursor-pointer flex-col justify-between gap-2 rounded-xl border p-2.5 text-left transition ${
-                              isManualActive
-                                ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)] shadow-sm"
-                                : isAutoRunning
-                                  ? "border-[var(--accent)]/45 bg-[var(--bg-elevated)] text-[var(--text-primary)]"
-                                  : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 text-[var(--text-primary)] hover:border-[var(--accent)]/40 hover:bg-[var(--bg-elevated)]"
-                            }`}
+                            className={`flex cursor-pointer flex-col justify-between gap-2 rounded-xl border p-2.5 text-left transition ${isManualActive
+                              ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)] shadow-sm"
+                              : isAutoRunning
+                                ? "border-[var(--accent)]/45 bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                                : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 text-[var(--text-primary)] hover:border-[var(--accent)]/40 hover:bg-[var(--bg-elevated)]"
+                              }`}
                           >
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-xs font-bold">
+                            <div className="flex w-full items-center justify-between gap-1">
+                              <span className="text-sm font-bold leading-tight">
                                 {src.label}
                               </span>
                               {isManualActive ? (
-                                <Check className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                                <Check className="h-4 w-4 shrink-0 text-[var(--accent)]" />
                               ) : isAutoRunning ? (
                                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
                               ) : isSkipped ? (
@@ -770,9 +795,22 @@ export function VidfastPlayer({
                                 </span>
                               ) : null}
                             </div>
-                            <span className="inline-flex w-fit rounded-md bg-[var(--bg-app)]/60 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
-                              {meta.badge}
-                            </span>
+                            <div className="flex flex-wrap gap-1">
+                              {meta.tags.map((tag, idx) => {
+                                const colorClass =
+                                  idx === 0
+                                    ? PRIMARY_TAG_STYLE
+                                    : DEFAULT_TAG_STYLE;
+                                return (
+                                  <span
+                                    key={tag}
+                                    className={`inline-flex items-center rounded-full border px-1.5 py-[1px] text-[9px] font-semibold leading-tight ${colorClass}`}
+                                  >
+                                    {tag}
+                                  </span>
+                                );
+                              })}
+                            </div>
                           </button>
                         );
                       })}
@@ -851,11 +889,10 @@ export function VidfastPlayer({
                 aria-expanded={actionsMenuOpen}
                 aria-label="Player options"
                 title="More player options"
-                className={`flex h-10 w-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition sm:w-auto sm:px-3 ${
-                  actionsMenuOpen
-                    ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent)]/60"
-                }`}
+                className={`flex h-10 w-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition sm:w-auto sm:px-3 ${actionsMenuOpen
+                  ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent)]/60"
+                  }`}
               >
                 <MoreHorizontal className="h-4 w-4" />
                 <span className="hidden sm:inline">Options</span>
@@ -1020,11 +1057,10 @@ export function VidfastPlayer({
               <button
                 type="button"
                 onClick={() => handleSelectPreference("auto")}
-                className={`flex min-h-[52px] w-full cursor-pointer items-center justify-between rounded-2xl border px-3.5 py-2.5 text-left transition active:scale-[0.99] ${
-                  sourcePreference === "auto"
-                    ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 text-[var(--text-primary)]"
-                }`}
+                className={`flex min-h-[52px] w-full cursor-pointer items-center justify-between rounded-2xl border px-3.5 py-2.5 text-left transition active:scale-[0.99] ${sourcePreference === "auto"
+                  ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 text-[var(--text-primary)]"
+                  }`}
               >
                 <div className="flex items-center gap-2.5">
                   <Zap className="h-4 w-4 shrink-0 text-[var(--accent)]" />
@@ -1056,21 +1092,19 @@ export function VidfastPlayer({
                       key={src.id}
                       type="button"
                       onClick={() => handleSelectPreference(src.id)}
-                      className={`flex min-h-[60px] cursor-pointer flex-col justify-between gap-1 rounded-2xl border px-3.5 py-2.5 text-left transition active:scale-[0.98] ${
-                        isManualActive
-                          ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
-                          : isAutoRunning
-                            ? "border-[var(--accent)]/45 bg-[var(--bg-elevated)] text-[var(--text-primary)]"
-                            : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 text-[var(--text-primary)]"
-                      }`}
+                      className={`flex min-h-[60px] cursor-pointer flex-col justify-between gap-1 rounded-2xl border px-3.5 py-2.5 text-left transition active:scale-[0.98] ${isManualActive
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                        : isAutoRunning
+                          ? "border-[var(--accent)]/45 bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 text-[var(--text-primary)]"
+                        }`}
                     >
                       <div className="flex w-full items-center justify-between gap-1.5">
                         <span
-                          className={`truncate text-sm font-bold ${
-                            isSkipped && !isAutoRunning && !isManualActive
-                              ? "text-[var(--text-muted)] line-through"
-                              : ""
-                          }`}
+                          className={`truncate text-sm font-bold ${isSkipped && !isAutoRunning && !isManualActive
+                            ? "text-[var(--text-muted)] line-through"
+                            : ""
+                            }`}
                         >
                           {src.label}
                         </span>

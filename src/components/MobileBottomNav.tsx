@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Compass, Film, History, Search, Tv } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
 import { triggerNavigationLoader } from "@/components/NavigationProgress";
 
 const SCROLL_STOP_DELAY_MS = 900;
@@ -16,12 +17,34 @@ const SCROLL_STOP_DELAY_MS = 900;
 export function MobileBottomNav() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { user } = useAuth();
   const typeParam = searchParams.get("type");
   const [compact, setCompact] = useState(false);
+  const [activeTypeOverride, setActiveTypeOverride] = useState<string | null>(
+    null
+  );
 
   const lastScrollYRef = useRef(0);
   const rafPendingRef = useRef(false);
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Sync instant client-side tab changes (no SSR round-trip)
+  useEffect(() => {
+    function handleTypeChanged(event: Event) {
+      const next = (event as CustomEvent<string>).detail;
+      if (next === "all" || next === "movie" || next === "tv") {
+        setActiveTypeOverride(next);
+      }
+    }
+    window.addEventListener("nextflix:type-changed", handleTypeChanged);
+    return () =>
+      window.removeEventListener("nextflix:type-changed", handleTypeChanged);
+  }, []);
+
+  // Reset override whenever route or URL search param changes naturally
+  useEffect(() => {
+    queueMicrotask(() => setActiveTypeOverride(null));
+  }, [pathname, typeParam]);
 
   useEffect(() => {
     lastScrollYRef.current = window.scrollY;
@@ -68,12 +91,17 @@ export function MobileBottomNav() {
     };
   }, []);
 
-  const isDiscover = pathname === "/" && (!typeParam || typeParam === "all");
+  const effectiveType =
+    pathname === "/" && activeTypeOverride !== null
+      ? activeTypeOverride
+      : typeParam;
+  const isDiscover =
+    pathname === "/" && (!effectiveType || effectiveType === "all");
   const isMovies =
-    (pathname === "/" && typeParam === "movie") ||
+    (pathname === "/" && effectiveType === "movie") ||
     pathname.startsWith("/movie/");
   const isSeries =
-    (pathname === "/" && typeParam === "tv") || pathname.startsWith("/tv/");
+    (pathname === "/" && effectiveType === "tv") || pathname.startsWith("/tv/");
   const isHistory = pathname === "/history";
 
   function openSearch() {
@@ -82,15 +110,39 @@ export function MobileBottomNav() {
     }
   }
 
-  function handleTabClick(isCurrentlyActive: boolean) {
+  function handleTabClick(
+    e: React.MouseEvent<HTMLAnchorElement>,
+    tabId: string,
+    isCurrentlyActive: boolean
+  ) {
+    if (
+      pathname === "/" &&
+      (tabId === "home" || tabId === "movies" || tabId === "series")
+    ) {
+      e.preventDefault();
+      if (isCurrentlyActive) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      const nextType =
+        tabId === "movies" ? "movie" : tabId === "series" ? "tv" : "all";
+      setActiveTypeOverride(nextType);
+      window.dispatchEvent(
+        new CustomEvent("nextflix:set-type", { detail: nextType })
+      );
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
     if (isCurrentlyActive && typeof window !== "undefined") {
+      e.preventDefault();
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     triggerNavigationLoader();
   }
 
-  const tabs = [
+  const baseTabs = [
     {
       id: "home",
       label: "Home",
@@ -119,14 +171,27 @@ export function MobileBottomNav() {
       icon: Search,
       active: false,
     },
-    {
-      id: "history",
-      label: "History",
-      href: "/history",
-      icon: History,
-      active: isHistory,
-    },
-  ] as const;
+  ];
+
+  const tabs = user
+    ? [
+        ...baseTabs,
+        {
+          id: "history",
+          label: "History",
+          href: "/history",
+          icon: History,
+          active: isHistory,
+        },
+      ]
+    : baseTabs;
+
+  const hasHistory = Boolean(user);
+
+  // Keep focused auth pages clean and free of bottom-dock height pressure on mobile
+  if (pathname === "/login" || pathname === "/signup") {
+    return null;
+  }
 
   return (
     <nav
@@ -136,11 +201,15 @@ export function MobileBottomNav() {
       <div
         className={`pointer-events-auto w-full border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)]/92 px-1.5 py-1.5 shadow-[0_18px_42px_-10px_rgba(0,0,0,0.68)] backdrop-blur-2xl will-change-transform transition-[max-width,border-radius,transform,opacity] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
           compact
-            ? "max-w-[268px] translate-y-1.5 scale-[0.9] rounded-full opacity-92"
-            : "max-w-[448px] translate-y-0 scale-100 rounded-[26px] opacity-100"
+            ? `${hasHistory ? "max-w-[268px]" : "max-w-[224px]"} translate-y-1.5 scale-[0.9] rounded-full opacity-92`
+            : `${hasHistory ? "max-w-[448px]" : "max-w-[380px]"} translate-y-0 scale-100 rounded-[26px] opacity-100`
         }`}
       >
-        <div className="grid grid-cols-5 items-center gap-1">
+        <div
+          className={`grid items-center gap-1 ${
+            hasHistory ? "grid-cols-5" : "grid-cols-4"
+          }`}
+        >
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const classes = `flex h-[46px] flex-col items-center justify-center px-1 text-[10px] font-semibold transition-colors duration-300 active:scale-95 ${
@@ -190,7 +259,7 @@ export function MobileBottomNav() {
                 key={tab.id}
                 href={tab.href}
                 aria-label={tab.label}
-                onClick={() => handleTabClick(tab.active)}
+                onClick={(e) => handleTabClick(e, tab.id, tab.active)}
                 className={classes}
               >
                 {inner}

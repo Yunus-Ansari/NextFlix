@@ -126,6 +126,18 @@ export function BrowseClient({
 
   const isFirstRender = useRef(true);
   const resultsHeadingRef = useRef<HTMLDivElement>(null);
+  const tabCacheRef = useRef<
+    Partial<Record<BrowseType, { items: MediaItem[]; totalPages: number }>>
+  >(
+    initialQuery
+      ? {}
+      : {
+          [initialType]: {
+            items: initialItems,
+            totalPages: initialTotalPages,
+          },
+        }
+  );
 
   const yearOptions = useMemo(() => {
     if (type === "upcoming") {
@@ -220,6 +232,26 @@ export function BrowseClient({
     }
     isFirstRender.current = false;
 
+    const isDefaultTabView =
+      !appliedQuery &&
+      !genre &&
+      !language &&
+      !platform &&
+      !year &&
+      !minRating &&
+      sortBy === "popularity.desc";
+
+    // Instant 0ms switch when returning to a previously loaded tab
+    if (isDefaultTabView && tabCacheRef.current[type]) {
+      const cached = tabCacheRef.current[type]!;
+      setItems(cached.items);
+      setPage(1);
+      setTotalPages(cached.totalPages);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
     const controller = new AbortController();
 
     async function loadFilteredResults() {
@@ -246,9 +278,17 @@ export function BrowseClient({
           throw new Error(data.error || "Failed to fetch results");
         }
 
-        setItems(data.results || []);
+        const nextItems = data.results || [];
+        const nextTotalPages = data.total_pages || 1;
+        if (isDefaultTabView) {
+          tabCacheRef.current[type] = {
+            items: nextItems,
+            totalPages: nextTotalPages,
+          };
+        }
+        setItems(nextItems);
         setPage(1);
-        setTotalPages(data.total_pages || 1);
+        setTotalPages(nextTotalPages);
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
           setError(
@@ -381,9 +421,35 @@ export function BrowseClient({
       setYear("");
       setExpandedGrid(false);
       syncUrlType(nextType, appliedQuery);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("nextflix:type-changed", { detail: nextType })
+        );
+      }
     },
     [appliedQuery, syncUrlType]
   );
+
+  // Instant 0ms tab switching from MobileBottomNav when already on Home
+  useEffect(() => {
+    function handleExternalTypeSet(event: Event) {
+      const next = (event as CustomEvent<BrowseType>).detail;
+      if (next === "all" || next === "movie" || next === "tv") {
+        setType(next);
+        setAppliedQuery("");
+        setGenre("");
+        setYear("");
+        setExpandedGrid(false);
+        syncUrlType(next, "");
+        window.dispatchEvent(
+          new CustomEvent("nextflix:type-changed", { detail: next })
+        );
+      }
+    }
+    window.addEventListener("nextflix:set-type", handleExternalTypeSet);
+    return () =>
+      window.removeEventListener("nextflix:set-type", handleExternalTypeSet);
+  }, [syncUrlType]);
 
   const activeFilterChips = useMemo(() => {
     const chips: Array<{ id: string; label: string; onClear: () => void }> = [];

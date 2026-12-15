@@ -48,14 +48,14 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="flex min-h-screen flex-col bg-[var(--bg-app)] font-sans text-[var(--text-primary)] antialiased">
+      <body className="flex min-h-dvh flex-col bg-[var(--bg-app)] font-sans text-[var(--text-primary)] antialiased">
         <ThemeProvider>
           <AuthProvider>
             <Suspense fallback={null}>
               <NavigationProgress />
             </Suspense>
             <SmoothScroll />
-            <div className="flex-1">{children}</div>
+            <div className="flex flex-1 flex-col">{children}</div>
             <Footer />
             <Suspense fallback={null}>
               <MobileBottomNav />

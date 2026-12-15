@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
 
 /**
  * Displays a YouTube-style top progress bar and subtle loading pill
@@ -75,18 +74,9 @@ export function NavigationProgress() {
   if (!isNavigating) return null;
 
   return (
-    <>
-      {/* Sleek Top Indeterminate Progress Bar */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-1 overflow-hidden bg-transparent">
-        <div className="h-full w-1/2 animate-[loadingBar_1s_ease-in-out_infinite] rounded-r-full bg-[var(--accent)] shadow-[0_0_12px_var(--accent)]" />
-      </div>
-
-      {/* Subtle Bottom-Right Loading Pill */}
-      <div className="pointer-events-none fixed right-4 bottom-5 z-[100] flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] shadow-2xl backdrop-blur-md">
-        <Loader2 className="h-4 w-4 animate-spin text-[var(--accent)]" />
-        <span>Loading...</span>
-      </div>
-    </>
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[3px] overflow-hidden bg-transparent">
+      <div className="h-full w-1/2 animate-[loadingBar_1s_ease-in-out_infinite] rounded-r-full bg-[var(--accent)] shadow-[0_0_12px_var(--accent)]" />
+    </div>
   );
 }
 

@@ -2,7 +2,11 @@ import { notFound } from "next/navigation";
 import { MediaDetailsHero } from "@/components/MediaDetailsHero";
 import { MediaExtras } from "@/components/MediaExtras";
 import { Navbar } from "@/components/Navbar";
-import { getTodayIsoDate, isMovieDetailsUnreleased } from "@/lib/media";
+import {
+  formatLanguageName,
+  getTodayIsoDate,
+  isMovieDetailsUnreleased,
+} from "@/lib/media";
 import { getMovieDetails } from "@/lib/tmdb";
 
 interface MoviePageProps {
@@ -48,6 +52,10 @@ export default async function MoviePage({ params }: MoviePageProps) {
           unreleased={unreleased}
           voteAverage={movie.vote_average}
           runtimeMinutes={movie.runtime}
+          language={formatLanguageName(
+            movie.original_language,
+            movie.spoken_languages
+          )}
           genres={movie.genres}
           trailerKey={trailer?.key}
           watchHref={`/movie/${movie.id}/watch`}

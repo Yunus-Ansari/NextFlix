@@ -3,7 +3,11 @@ import { MediaDetailsHero } from "@/components/MediaDetailsHero";
 import { MediaExtras } from "@/components/MediaExtras";
 import { Navbar } from "@/components/Navbar";
 import { TvEpisodesPanel } from "@/components/TvEpisodesPanel";
-import { getTodayIsoDate, isTvDetailsUnreleased } from "@/lib/media";
+import {
+  formatLanguageName,
+  getTodayIsoDate,
+  isTvDetailsUnreleased,
+} from "@/lib/media";
 import { getTvDetails, getTvSeasonDetails } from "@/lib/tmdb";
 
 interface TvPageProps {
@@ -66,6 +70,10 @@ export default async function TvPage({ params }: TvPageProps) {
           voteAverage={show.vote_average}
           seasonCount={show.number_of_seasons}
           episodeCount={show.number_of_episodes}
+          language={formatLanguageName(
+            show.original_language,
+            show.spoken_languages
+          )}
           genres={show.genres}
           trailerKey={trailer?.key}
           watchHref={`/tv/${show.id}/watch?s=${defaultSeason}&e=1`}

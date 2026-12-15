@@ -22,8 +22,12 @@ export function Footer() {
     }
   }, []);
 
-  // Focused Watch pages omit the bulky site footer cleanly
-  if (pathname?.endsWith("/watch")) {
+  // Focused Watch and Auth pages omit the bulky site footer cleanly
+  if (
+    pathname?.endsWith("/watch") ||
+    pathname === "/login" ||
+    pathname === "/signup"
+  ) {
     return null;
   }
 
@@ -31,48 +35,48 @@ export function Footer() {
     <>
       <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] pb-24 pt-8 backdrop-blur-xl md:pb-8">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          {/* Top Row: Brand, Navigation Capsule, Action Pills */}
-          <div className="flex flex-col items-center justify-between gap-6 md:flex-row">
+          {/* Top Row: True 3-Column Balanced Grid (Left Brand, Centered Nav, Right Actions) */}
+          <div className="grid grid-cols-1 items-center gap-5 md:grid-cols-[1fr_auto_1fr] md:gap-6">
             <div className="flex flex-col items-center gap-1.5 text-center md:items-start md:text-left">
               <Link href="/" className="transition hover:opacity-90">
                 <NextFlixLogo size="sm" />
               </Link>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="max-w-[260px] text-xs leading-relaxed text-[var(--text-muted)]">
                 Stream movies &amp; series seamlessly across web, Android &amp; desktop.
               </p>
             </div>
 
             <nav
               aria-label="Footer navigation"
-              className="flex flex-wrap items-center justify-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 p-1 text-xs font-semibold text-[var(--text-muted)]"
+              className="inline-flex items-center justify-center justify-self-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 p-1 text-xs font-semibold text-[var(--text-muted)] sm:gap-1"
             >
               <Link
                 href="/"
-                className="rounded-full px-3.5 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)]"
+                className="whitespace-nowrap rounded-full px-3 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)] sm:px-3.5"
               >
                 Discover
               </Link>
               <Link
                 href="/?type=movie"
-                className="rounded-full px-3.5 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)]"
+                className="whitespace-nowrap rounded-full px-3 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)] sm:px-3.5"
               >
                 Movies
               </Link>
               <Link
                 href="/?type=tv"
-                className="rounded-full px-3.5 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)]"
+                className="whitespace-nowrap rounded-full px-3 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)] sm:px-3.5"
               >
                 Series
               </Link>
               <Link
                 href="/history"
-                className="rounded-full px-3.5 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)]"
+                className="whitespace-nowrap rounded-full px-3 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)] sm:px-3.5"
               >
                 History
               </Link>
             </nav>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center justify-center justify-self-center gap-2.5 md:justify-self-end">
               {showGetApp && (
                 <button
                   type="button"
@@ -97,7 +101,7 @@ export function Footer() {
           </div>
 
           {/* Bottom Strip */}
-          <div className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-[var(--border-subtle)]/70 pt-5 text-xs text-[var(--text-muted)] sm:flex-row">
+          <div className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-[var(--border-subtle)]/70 pt-5 text-center text-xs text-[var(--text-muted)] sm:flex-row sm:text-left">
             <p className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
               <span>Made with</span>
               <Heart
@@ -107,7 +111,7 @@ export function Footer() {
               <span>by Yunus</span>
             </p>
             <p className="text-[11px]">
-              Metadata by TMDB · Streaming via VidFast, CineSrc, Vidora &amp; VixSrc
+              Metadata by TMDB · Streaming via VidFast, CineSrc, Vidora, VidLink &amp; VidCore
             </p>
           </div>
         </div>

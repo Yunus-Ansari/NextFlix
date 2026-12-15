@@ -2,7 +2,7 @@ import { Loader2 } from "lucide-react";
 
 export default function HomeLoading() {
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
       {/* Hero Skeleton */}
       <div className="relative h-[280px] w-full animate-pulse overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] sm:h-[380px] md:h-[420px]">
         <div className="flex h-full items-center justify-center">

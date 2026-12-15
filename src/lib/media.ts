@@ -1,4 +1,4 @@
-// Client-safe helpers for building Vidfast, CineSrc, Vidora & VixSrc embed URLs and TMDB image URLs.
+// Client-safe helpers for building Vidfast, CineSrc, Vidora, VidLink & VidCore embed URLs and TMDB image URLs.
 // You can edit base URLs in .env if any domain ever changes.
 
 const VIDFAST_BASE_URL =
@@ -10,12 +10,20 @@ const CINESRC_BASE_URL =
 const VIDORA_BASE_URL =
   process.env.NEXT_PUBLIC_VIDORA_BASE_URL || "https://vidora.ac";
 
-const VIXSRC_BASE_URL =
-  process.env.NEXT_PUBLIC_VIXSRC_BASE_URL || "https://vixsrc.to";
+const VIDLINK_BASE_URL =
+  process.env.NEXT_PUBLIC_VIDLINK_BASE_URL || "https://vidlink.pro";
+
+const VIDCORE_BASE_URL =
+  process.env.NEXT_PUBLIC_VIDCORE_BASE_URL || "https://vidcore.org";
 
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
 
-export type StreamSourceId = "vidfast" | "cinesrc" | "vidora" | "vixsrc";
+export type StreamSourceId =
+  | "vidfast"
+  | "cinesrc"
+  | "vidora"
+  | "vidlink"
+  | "vidcore";
 
 export interface VidoraThemeColors {
   primaryColor: string;
@@ -75,7 +83,7 @@ export function getCineSrcTvEmbedUrl(
   return `${CINESRC_BASE_URL}/embed/tv/${tmdbId}?s=${season}&e=${episode}`;
 }
 
-function buildVidoraQuery(
+function buildThemedPlayerQuery(
   isTv: boolean,
   colors: VidoraThemeColors = DEFAULT_VIDORA_COLORS
 ): string {
@@ -101,7 +109,7 @@ export function getVidoraMovieEmbedUrl(
   tmdbId: number | string,
   themeColors?: VidoraThemeColors
 ): string {
-  return `${VIDORA_BASE_URL}/movie/${tmdbId}?${buildVidoraQuery(false, themeColors)}`;
+  return `${VIDORA_BASE_URL}/movie/${tmdbId}?${buildThemedPlayerQuery(false, themeColors)}`;
 }
 
 /**
@@ -114,56 +122,81 @@ export function getVidoraTvEmbedUrl(
   episode: number | string = 1,
   themeColors?: VidoraThemeColors
 ): string {
-  return `${VIDORA_BASE_URL}/tv/${tmdbId}/${season}/${episode}?${buildVidoraQuery(true, themeColors)}`;
-}
-
-function buildVixSrcQuery(
-  colors: VidoraThemeColors = DEFAULT_VIDORA_COLORS
-): string {
-  return new URLSearchParams({
-    primaryColor: colors.primaryColor,
-    secondaryColor: colors.secondaryColor,
-    autoplay: "true",
-  }).toString();
+  return `${VIDORA_BASE_URL}/tv/${tmdbId}/${season}/${episode}?${buildThemedPlayerQuery(true, themeColors)}`;
 }
 
 /**
- * Builds the VixSrc iframe URL for a movie with theme blending parameters.
- * Example: https://vixsrc.to/movie/786892/?primaryColor=...
+ * Builds the VidLink iframe URL for a movie with theme blending parameters.
+ * Example: https://vidlink.pro/movie/550?primaryColor=...
  */
-export function getVixSrcMovieEmbedUrl(
+export function getVidLinkMovieEmbedUrl(
   tmdbId: number | string,
   themeColors?: VidoraThemeColors
 ): string {
-  return `${VIXSRC_BASE_URL}/movie/${tmdbId}/?${buildVixSrcQuery(themeColors)}`;
+  return `${VIDLINK_BASE_URL}/movie/${tmdbId}?${buildThemedPlayerQuery(false, themeColors)}`;
 }
 
 /**
- * Builds the VixSrc iframe URL for a TV series episode with theme blending parameters.
- * Example: https://vixsrc.to/tv/94997/1/1/?primaryColor=...
+ * Builds the VidLink iframe URL for a TV series episode with theme blending and next button.
+ * Example: https://vidlink.pro/tv/94997/1/1?primaryColor=...&nextbutton=true
  */
-export function getVixSrcTvEmbedUrl(
+export function getVidLinkTvEmbedUrl(
   tmdbId: number | string,
   season: number | string = 1,
   episode: number | string = 1,
   themeColors?: VidoraThemeColors
 ): string {
-  return `${VIXSRC_BASE_URL}/tv/${tmdbId}/${season}/${episode}/?${buildVixSrcQuery(themeColors)}`;
+  return `${VIDLINK_BASE_URL}/tv/${tmdbId}/${season}/${episode}?${buildThemedPlayerQuery(true, themeColors)}`;
+}
+
+function buildVidCoreQuery(
+  colors: VidoraThemeColors = DEFAULT_VIDORA_COLORS
+): string {
+  return new URLSearchParams({
+    theme: colors.primaryColor,
+    autoplay: "true",
+  }).toString();
 }
 
 /**
- * Updates theme color query parameters on Vidora or VixSrc embed URLs to match the active theme.
+ * Builds the VidCore iframe URL for a movie with custom theme color and autoplay.
+ * Example: https://vidcore.org/embed/movie/533535?theme=f43f5e&autoplay=true
+ */
+export function getVidCoreMovieEmbedUrl(
+  tmdbId: number | string,
+  themeColors?: VidoraThemeColors
+): string {
+  return `${VIDCORE_BASE_URL}/embed/movie/${tmdbId}?${buildVidCoreQuery(themeColors)}`;
+}
+
+/**
+ * Builds the VidCore iframe URL for a TV series episode with custom theme color and autoplay.
+ * Example: https://vidcore.org/embed/tv/94997/1/1?theme=f43f5e&autoplay=true
+ */
+export function getVidCoreTvEmbedUrl(
+  tmdbId: number | string,
+  season: number | string = 1,
+  episode: number | string = 1,
+  themeColors?: VidoraThemeColors
+): string {
+  return `${VIDCORE_BASE_URL}/embed/tv/${tmdbId}/${season}/${episode}?${buildVidCoreQuery(themeColors)}`;
+}
+
+/**
+ * Updates theme color query parameters on Vidora, VidLink, or VidCore embed URLs to match the active theme.
  */
 export function applyPlayerThemeParams(
   embedUrl: string,
   colors: VidoraThemeColors,
-  includeIconColor = true
+  mode: "full" | "theme-only" = "full"
 ): string {
   try {
     const url = new URL(embedUrl);
-    url.searchParams.set("primaryColor", colors.primaryColor);
-    url.searchParams.set("secondaryColor", colors.secondaryColor);
-    if (includeIconColor) {
+    if (mode === "theme-only") {
+      url.searchParams.set("theme", colors.primaryColor);
+    } else {
+      url.searchParams.set("primaryColor", colors.primaryColor);
+      url.searchParams.set("secondaryColor", colors.secondaryColor);
       url.searchParams.set("iconColor", colors.iconColor);
     }
     return url.toString();
@@ -173,7 +206,7 @@ export function applyPlayerThemeParams(
 }
 
 /**
- * Returns VidFast, CineSrc, Vidora, and VixSrc embed sources for a movie or TV episode.
+ * Returns VidFast, CineSrc, Vidora, VidLink, and VidCore embed sources for a movie or TV episode.
  */
 export function getStreamSources(params: {
   mediaType: "movie" | "tv";
@@ -201,9 +234,14 @@ export function getStreamSources(params: {
         url: getVidoraTvEmbedUrl(tmdbId, season, episode),
       },
       {
-        id: "vixsrc",
-        label: "VixSrc",
-        url: getVixSrcTvEmbedUrl(tmdbId, season, episode),
+        id: "vidlink",
+        label: "VidLink",
+        url: getVidLinkTvEmbedUrl(tmdbId, season, episode),
+      },
+      {
+        id: "vidcore",
+        label: "VidCore",
+        url: getVidCoreTvEmbedUrl(tmdbId, season, episode),
       },
     ];
   }
@@ -225,9 +263,14 @@ export function getStreamSources(params: {
       url: getVidoraMovieEmbedUrl(tmdbId),
     },
     {
-      id: "vixsrc",
-      label: "VixSrc",
-      url: getVixSrcMovieEmbedUrl(tmdbId),
+      id: "vidlink",
+      label: "VidLink",
+      url: getVidLinkMovieEmbedUrl(tmdbId),
+    },
+    {
+      id: "vidcore",
+      label: "VidCore",
+      url: getVidCoreMovieEmbedUrl(tmdbId),
     },
   ];
 }
@@ -396,4 +439,33 @@ export function formatReleaseDate(rawDate?: string | null): string {
     year: "numeric",
     timeZone: "UTC",
   }).format(parsed);
+}
+
+/**
+ * Resolves a TMDB ISO 639-1 language code to a readable English name (e.g. "hi" -> "Hindi").
+ */
+export function formatLanguageName(
+  code?: string | null,
+  spokenLanguages?: Array<{
+    english_name?: string;
+    iso_639_1?: string;
+    name?: string;
+  }>
+): string | null {
+  const normalized = (code || "").trim().toLowerCase();
+  if (!normalized) return null;
+
+  const matched = spokenLanguages?.find(
+    (lang) => (lang.iso_639_1 || "").toLowerCase() === normalized
+  );
+  if (matched?.english_name) return matched.english_name;
+
+  try {
+    return (
+      new Intl.DisplayNames(["en"], { type: "language" }).of(normalized) ||
+      normalized.toUpperCase()
+    );
+  } catch {
+    return normalized.toUpperCase();
+  }
 }

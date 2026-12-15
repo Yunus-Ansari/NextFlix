@@ -74,6 +74,12 @@ export interface MovieDetails {
   runtime: number | null;
   vote_average: number;
   vote_count: number;
+  original_language?: string;
+  spoken_languages?: Array<{
+    english_name: string;
+    iso_639_1: string;
+    name: string;
+  }>;
   genres: Genre[];
   status: string;
   credits?: {
@@ -110,6 +116,12 @@ export interface TvDetails {
   episode_run_time: number[];
   vote_average: number;
   vote_count: number;
+  original_language?: string;
+  spoken_languages?: Array<{
+    english_name: string;
+    iso_639_1: string;
+    name: string;
+  }>;
   genres: Genre[];
   seasons: SeasonSummary[];
   status: string;
