@@ -34,7 +34,7 @@ import {
 import { UpcomingRow } from "@/components/UpcomingRow";
 import { useBecauseYouWatched } from "@/hooks/useBecauseYouWatched";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
-import { getMediaDisplayInfo } from "@/lib/media";
+import { getMediaDisplayInfo, isMediaUnreleased } from "@/lib/media";
 import { STREAMING_PLATFORMS } from "@/lib/platforms";
 import type {
   CuratedCollectionData,
@@ -339,16 +339,27 @@ export function BrowseClient({
     appliedQuery || type !== "all" || activeFilterCount > 0
   );
 
-  // Collect up to 5 featured slides with backdrop images for the swipeable Hero Carousel
+  // Collect up to 5 released featured slides with backdrop images for the swipeable Hero Carousel
   const fallbackSlides = useMemo(
-    () => initialItems.filter((item) => Boolean(item.backdrop_path)).slice(0, 5),
-    [initialItems]
+    () =>
+      initialItems
+        .filter(
+          (item) =>
+            Boolean(item.backdrop_path) && !isMediaUnreleased(item, todayIso)
+        )
+        .slice(0, 5),
+    [initialItems, todayIso]
   );
 
   const heroSlides = useMemo(() => {
-    const active = items.filter((item) => Boolean(item.backdrop_path)).slice(0, 5);
+    const active = items
+      .filter(
+        (item) =>
+          Boolean(item.backdrop_path) && !isMediaUnreleased(item, todayIso)
+      )
+      .slice(0, 5);
     return active.length > 0 ? active : fallbackSlides;
-  }, [items, fallbackSlides]);
+  }, [items, fallbackSlides, todayIso]);
 
   const syncUrlType = useCallback(
     (nextType: BrowseType, nextQuery = appliedQuery) => {

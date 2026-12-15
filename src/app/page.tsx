@@ -1,7 +1,8 @@
 import { BrowseClient } from "@/components/BrowseClient";
-import { getTodayIsoDate, isMediaUnreleased } from "@/lib/media";
+import { getTodayIsoDate } from "@/lib/media";
 import {
   discoverMedia,
+  filterVerifiedReleased,
   getCuratedCollections,
   getGenres,
   getNewlyArrived,
@@ -80,7 +81,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
     initialItems =
       !initialQuery && initialType === "all"
-        ? mediaRes.results.filter((item) => !isMediaUnreleased(item, todayIso))
+        ? await filterVerifiedReleased(mediaRes.results, todayIso)
         : mediaRes.results;
     initialTotalPages = mediaRes.total_pages;
     movieGenres = fetchedMovieGenres;

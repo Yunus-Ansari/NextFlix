@@ -273,44 +273,114 @@ export function getTodayIsoDate(): string {
 }
 
 /**
- * Returns true if a listing item has not been released yet (future release date or missing date).
+ * Returns true if a listing item has not been released yet (future release date,
+ * missing date, or unrated day-of listing).
  */
 export function isMediaUnreleased(
-  item: { release_date?: string; first_air_date?: string },
+  item: { release_date?: string; first_air_date?: string; vote_count?: number },
   todayIso: string = getTodayIsoDate()
 ): boolean {
   const rawDate = (item.release_date || item.first_air_date || "").trim();
+  if (!rawDate) return true;
+  if (rawDate > todayIso) return true;
+  if (rawDate === todayIso && (item.vote_count ?? 0) < 10) return true;
+  return false;
+}
+
+/**
+ * Checks full MovieDetails (status + wide/digital release dates) for whether
+ * the movie is still unreleased.
+ */
+export function isMovieDetailsUnreleased(
+  movie: {
+    release_date?: string;
+    status?: string;
+    release_dates?: {
+      results: Array<{
+        iso_3166_1: string;
+        release_dates: Array<{ release_date: string; type: number }>;
+      }>;
+    };
+  },
+  todayIso: string = getTodayIsoDate()
+): boolean {
+  if (movie.status && movie.status !== "Released") return true;
+
+  const countries = movie.release_dates?.results;
+  if (countries && countries.length > 0) {
+    // Check if any digital/physical/TV release (type 4..6) is already out today or earlier
+    const hasDigitalOrTv = countries.some((c) =>
+      c.release_dates.some(
+        (rd) => rd.type >= 4 && rd.release_date.slice(0, 10) <= todayIso
+      )
+    );
+    if (hasDigitalOrTv) return false;
+
+    // Otherwise verify US theatrical/wide release (type >= 2, ignoring premiere type 1)
+    const usWideDates =
+      countries
+        .find((c) => c.iso_3166_1 === "US")
+        ?.release_dates.filter((rd) => rd.type >= 2)
+        .map((rd) => rd.release_date.slice(0, 10))
+        .filter(Boolean)
+        .sort() ?? [];
+    if (usWideDates.length > 0) {
+      return usWideDates[0] > todayIso;
+    }
+
+    // Fallback to earliest non-premiere release globally
+    const globalWideDates = countries
+      .flatMap((c) => c.release_dates)
+      .filter((rd) => rd.type >= 2)
+      .map((rd) => rd.release_date.slice(0, 10))
+      .filter(Boolean)
+      .sort();
+    if (globalWideDates.length > 0) {
+      return globalWideDates[0] > todayIso;
+    }
+  }
+
+  const rawDate = (movie.release_date || "").trim();
   if (!rawDate) return true;
   return rawDate > todayIso;
 }
 
 /**
- * Checks full MovieDetails for whether the movie is still unreleased.
- */
-export function isMovieDetailsUnreleased(
-  movie: { release_date?: string; status?: string },
-  todayIso: string = getTodayIsoDate()
-): boolean {
-  const rawDate = (movie.release_date || "").trim();
-  if (rawDate) return rawDate > todayIso;
-  return movie.status !== "Released";
-}
-
-/**
- * Checks full TvDetails for whether the series has not premiered yet.
+ * Checks full TvDetails for whether the series has not premiered/aired yet.
  */
 export function isTvDetailsUnreleased(
   show: {
     first_air_date?: string;
     status?: string;
     number_of_episodes?: number;
+    vote_count?: number;
+    last_episode_to_air?: { air_date?: string } | null;
+    next_episode_to_air?: { air_date?: string } | null;
   },
   todayIso: string = getTodayIsoDate()
 ): boolean {
+  if (
+    show.status &&
+    show.status !== "Returning Series" &&
+    show.status !== "Ended" &&
+    show.status !== "Canceled"
+  ) {
+    return true;
+  }
+
   const rawDate = (show.first_air_date || "").trim();
-  if (rawDate) return rawDate > todayIso;
-  if (show.number_of_episodes && show.number_of_episodes > 0) return false;
-  return show.status !== "Returning Series" && show.status !== "Ended";
+  if (!rawDate) {
+    return !(show.number_of_episodes && show.number_of_episodes > 0);
+  }
+  if (rawDate > todayIso) return true;
+
+  // Series whose first episode is scheduled today/later with no aired episode yet
+  const nextAir = (show.next_episode_to_air?.air_date || "").slice(0, 10);
+  if (!show.last_episode_to_air && nextAir && nextAir >= todayIso) {
+    return true;
+  }
+
+  return false;
 }
 
 /**

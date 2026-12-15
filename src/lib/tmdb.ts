@@ -2,7 +2,12 @@
 // Never import this file in Client Components ("use client"), because it reads
 // process.env.TMDB_READ_ACCESS_TOKEN which must stay on the server.
 
-import { getTodayIsoDate, isMediaUnreleased } from "@/lib/media";
+import {
+  getTodayIsoDate,
+  isMediaUnreleased,
+  isMovieDetailsUnreleased,
+  isTvDetailsUnreleased,
+} from "@/lib/media";
 import type {
   CuratedCollectionData,
   Genre,
@@ -171,9 +176,53 @@ export async function discoverMedia({
   return {
     ...data,
     results: onlyReleased
-      ? normalized.filter((item) => !isMediaUnreleased(item, todayIso))
+      ? await filterVerifiedReleased(normalized, todayIso, type)
       : normalized,
   };
+}
+
+/**
+ * Filters out unreleased items and verifies any listing within the last 14 days
+ * against full TMDB release_dates / aired-episode metadata so early festival or
+ * un-aired premiere dates never leak into playable shelves.
+ */
+export async function filterVerifiedReleased(
+  items: MediaItem[],
+  todayIso: string = getTodayIsoDate(),
+  forcedType?: MediaType
+): Promise<MediaItem[]> {
+  const cutoffIso = getPastIsoDate(todayIso, 14);
+  const candidates = items.filter((item) => !isMediaUnreleased(item, todayIso));
+
+  const verified = await Promise.all(
+    candidates.map(async (item): Promise<MediaItem | null> => {
+      const mediaType: MediaType =
+        forcedType ??
+        (item.media_type === "tv" || (!item.title && Boolean(item.name))
+          ? "tv"
+          : "movie");
+      const rawDate = (item.release_date || item.first_air_date || "").trim();
+
+      if (!rawDate || rawDate < cutoffIso) {
+        return { ...item, media_type: mediaType };
+      }
+
+      try {
+        if (mediaType === "tv") {
+          const details = await getTvDetails(item.id);
+          if (isTvDetailsUnreleased(details, todayIso)) return null;
+        } else {
+          const details = await getMovieDetails(item.id);
+          if (isMovieDetailsUnreleased(details, todayIso)) return null;
+        }
+        return { ...item, media_type: mediaType };
+      } catch {
+        return { ...item, media_type: mediaType };
+      }
+    })
+  );
+
+  return verified.filter((item): item is MediaItem => item !== null);
 }
 
 /**
@@ -184,27 +233,23 @@ export async function getTopTen(
 ): Promise<MediaItem[]> {
   const todayIso = getTodayIsoDate();
   const page1 = await getTrending(mediaType, "day", 1);
-  let released = page1.results
-    .filter((item) => Boolean(item.poster_path) && !isMediaUnreleased(item, todayIso))
-    .map((item) => ({
-      ...item,
-      media_type: item.media_type ?? (mediaType === "all" ? undefined : mediaType),
-    }));
+  const forcedType = mediaType === "all" ? undefined : mediaType;
+
+  let released = await filterVerifiedReleased(
+    page1.results.filter((item) => Boolean(item.poster_path)),
+    todayIso,
+    forcedType
+  );
 
   if (released.length < 10 && page1.total_pages > 1) {
     const page2 = await getTrending(mediaType, "day", 2);
     const seen = new Set(released.map((i) => `${i.media_type}-${i.id}`));
-    const extra = page2.results
-      .filter(
-        (item) =>
-          Boolean(item.poster_path) &&
-          !isMediaUnreleased(item, todayIso) &&
-          !seen.has(`${item.media_type ?? mediaType}-${item.id}`)
-      )
-      .map((item) => ({
-        ...item,
-        media_type: item.media_type ?? (mediaType === "all" ? undefined : mediaType),
-      }));
+    const candidates = page2.results.filter(
+      (item) =>
+        Boolean(item.poster_path) &&
+        !seen.has(`${item.media_type ?? mediaType}-${item.id}`)
+    );
+    const extra = await filterVerifiedReleased(candidates, todayIso, forcedType);
     released = [...released, ...extra];
   }
 
@@ -352,7 +397,8 @@ export async function getNewlyArrived(
   );
 
   combined.sort((a, b) => b.popularity - a.popularity);
-  return combined.slice(0, 16);
+  const verified = await filterVerifiedReleased(combined.slice(0, 24), todayIso);
+  return verified.slice(0, 16);
 }
 
 export interface SearchParams {
@@ -408,7 +454,7 @@ export async function searchMedia({
 export async function getMovieDetails(id: string | number): Promise<MovieDetails> {
   return tmdbFetch<MovieDetails>(`/movie/${id}`, {
     language: "en-US",
-    append_to_response: "credits,videos,recommendations",
+    append_to_response: "credits,videos,recommendations,release_dates",
   });
 }
 

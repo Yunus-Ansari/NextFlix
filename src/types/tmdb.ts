@@ -85,6 +85,15 @@ export interface MovieDetails {
   recommendations?: {
     results: MediaItem[];
   };
+  release_dates?: {
+    results: Array<{
+      iso_3166_1: string;
+      release_dates: Array<{
+        release_date: string;
+        type: number;
+      }>;
+    }>;
+  };
 }
 
 export interface TvDetails {
@@ -104,6 +113,12 @@ export interface TvDetails {
   genres: Genre[];
   seasons: SeasonSummary[];
   status: string;
+  last_episode_to_air?: {
+    air_date?: string;
+  } | null;
+  next_episode_to_air?: {
+    air_date?: string;
+  } | null;
   credits?: {
     cast: CastMember[];
   };
@@ -112,6 +127,15 @@ export interface TvDetails {
   };
   recommendations?: {
     results: MediaItem[];
+  };
+  release_dates?: {
+    results: Array<{
+      iso_3166_1: string;
+      release_dates: Array<{
+        release_date: string;
+        type: number;
+      }>;
+    }>;
   };
 }
 

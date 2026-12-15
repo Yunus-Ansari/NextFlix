@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getTodayIsoDate, isMediaUnreleased } from "@/lib/media";
+import { getTodayIsoDate } from "@/lib/media";
 import { findStreamingPlatform } from "@/lib/platforms";
 import {
   discoverMedia,
+  filterVerifiedReleased,
   getTrending,
   getUpcomingMedia,
   searchMedia,
@@ -120,9 +121,7 @@ export async function GET(request: NextRequest) {
       const trending = await getTrending("all", "week", page);
       return NextResponse.json({
         ...trending,
-        results: trending.results.filter(
-          (item) => !isMediaUnreleased(item, todayIso)
-        ),
+        results: await filterVerifiedReleased(trending.results, todayIso),
       });
     }
 
