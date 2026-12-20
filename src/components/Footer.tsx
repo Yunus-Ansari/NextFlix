@@ -111,7 +111,7 @@ export function Footer() {
               <span>by Yunus</span>
             </p>
             <p className="text-[11px]">
-              Metadata by TMDB · Streaming via VidFast, CineSrc, Vidora, VidLink &amp; VidCore
+              Metadata by TMDB · Streaming via VidRift, VidFast, CineSrc, Vidora, VidLink &amp; VidCore
             </p>
           </div>
         </div>

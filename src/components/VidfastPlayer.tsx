@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,6 +17,7 @@ import {
   RefreshCw,
   Server,
   Share2,
+  SlidersHorizontal,
   Sparkles,
   X,
   Zap,
@@ -23,16 +25,27 @@ import {
 import { useAuth } from "@/components/AuthProvider";
 import { ShareModal } from "@/components/ShareModal";
 import { THEME_PLAYER_COLORS, useTheme } from "@/components/ThemeProvider";
+import {
+  VidriftCustomControls,
+  type VidriftCommandNotice,
+  type VidriftNextEpisodeInfo,
+  type VidriftState,
+} from "@/components/VidriftCustomControls";
 import { clearBecauseYouWatchedCache } from "@/hooks/useBecauseYouWatched";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   applyPlayerThemeParams,
+  applyVidRiftEmbedParams,
+  getVidRiftOrigin,
+  isVidRiftOrigin,
+  VIDRIFT_ALL_HIDDEN_CONTROLS,
   type StreamSourceId,
   type StreamSourceOption,
 } from "@/lib/media";
 
 const SOURCE_STORAGE_KEY = "nextflix_stream_source";
 const SKIPPED_SOURCES_KEY = "nextflix_skipped_sources";
+const VIDRIFT_CUSTOM_UI_KEY = "nextflix_vidrift_custom_ui";
 const AUTO_FAILOVER_TIMEOUT_MS = 8500;
 const AUTO_STARTUP_TIMEOUT_MS = 16000;
 const AUTO_VIDFAST_STARTUP_TIMEOUT_MS = 22000;
@@ -48,10 +61,20 @@ interface SourceMeta {
   tags: string[];
 }
 
+const RECOMMENDED_TAG_STYLE =
+  "border-amber-500/40 bg-amber-500/14 text-amber-600 dark:text-amber-300";
+
+const FASTEST_TAG_STYLE =
+  "border-emerald-500/35 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400";
+
 const SOURCE_META: Partial<Record<StreamSourceId, SourceMeta>> = {
+  vidrift: {
+    badge: "Recommended",
+    tags: ["Recommended", "Custom UI", "Auto-Skip"],
+  },
   vidfast: {
-    badge: "4K · Multi",
-    tags: ["4K", "Multi-Sub", "Sync"],
+    badge: "Fastest · 4K",
+    tags: ["Fastest", "4K", "Multi-Sub"],
   },
   cinesrc: {
     badge: "Mobile Fast",
@@ -80,6 +103,7 @@ type SourcePreference = "auto" | StreamSourceId;
 
 function isValidStreamSource(value: unknown): value is StreamSourceId {
   return (
+    value === "vidrift" ||
     value === "vidfast" ||
     value === "cinesrc" ||
     value === "vidora" ||
@@ -114,7 +138,7 @@ function readMessageSignals(rawData: unknown): {
     obj.event ?? nested?.event ?? obj.type ?? ""
   ).toLowerCase();
   const eventName = rawEventName.replace(
-    /^(cinesrc|vidfast|vidora|vidlink|vidcore):/,
+    /^(vidrift|cinesrc|vidfast|vidora|vidlink|vidcore):/,
     ""
   );
   const code = String(obj.code ?? nested?.code ?? "").toLowerCase();
@@ -122,9 +146,12 @@ function readMessageSignals(rawData: unknown): {
   const isPlayback =
     eventName === "play" ||
     eventName === "playing" ||
+    eventName === "progress" ||
     eventName === "timeupdate" ||
     eventName === "seeked" ||
     eventName === "pause" ||
+    eventName === "paused" ||
+    eventName === "unpaused" ||
     eventName === "loadedmetadata" ||
     eventName === "loadeddata" ||
     eventName === "sourceused" ||
@@ -133,6 +160,7 @@ function readMessageSignals(rawData: unknown): {
 
   const isFatalError =
     eventName === "error" ||
+    eventName === "wont-play" ||
     code.startsWith("player_status_") ||
     (obj.ok === false && code !== "" && code !== "fullscreen_blocked");
 
@@ -211,7 +239,7 @@ function readPlaybackProgress(
     obj.event ?? nested?.event ?? obj.type ?? ""
   ).toLowerCase();
   const eventName = rawEventName.replace(
-    /^(cinesrc|vidfast|vidora|vidlink|vidcore):/,
+    /^(vidrift|cinesrc|vidfast|vidora|vidlink|vidcore):/,
     ""
   );
 
@@ -236,7 +264,10 @@ function readPlaybackProgress(
     durationNum !== null && durationNum > 0 ? durationNum : null;
 
   const shouldFlush =
-    eventName === "pause" || eventName === "ended" || eventName === "complete";
+    eventName === "pause" ||
+    eventName === "paused" ||
+    eventName === "ended" ||
+    eventName === "complete";
 
   return { progressSeconds, durationSeconds, shouldFlush };
 }
@@ -342,8 +373,16 @@ interface VidfastPlayerProps {
   onSourceChange?: (id: StreamSourceId) => void;
   /** Optional metadata to save throttled playback progress to MongoDB */
   tracking?: PlayerTrackingMeta;
-  /** Optional resume timestamp in seconds (passed as ?startAt= on VidLink) */
+  /** Optional resume timestamp in seconds (passed as ?startAt= on VidLink or vidrift:resume on VidRift) */
   startAt?: number;
+  /** Optional HTTPS poster/backdrop URL used on VidRift's loading screen */
+  posterUrl?: string | null;
+  /** Optional next episode info for VidRift's Up Next handoff (keeps fullscreen active) */
+  nextEpisode?: VidriftNextEpisodeInfo | null;
+  /** Fired when VidRift's Up Next countdown finishes or user clicks Next */
+  onNextEpisode?: () => void;
+  /** Optional exit handler for VidRift's exit button (defaults to navigating to backHref) */
+  onExit?: () => void;
   title: string;
   subtitle?: string;
   shareTitle?: string;
@@ -359,6 +398,10 @@ export function VidfastPlayer({
   onSourceChange,
   tracking,
   startAt,
+  posterUrl,
+  nextEpisode,
+  onNextEpisode,
+  onExit,
   title,
   subtitle,
   shareTitle,
@@ -367,12 +410,26 @@ export function VidfastPlayer({
   backHref,
   backLabel,
 }: VidfastPlayerProps) {
+  const router = useRouter();
   const { user } = useAuth();
   const playerStageRef = useRef<FullscreenDivElement | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const sourceMenuRef = useRef<HTMLDivElement | null>(null);
   const actionsMenuRef = useRef<HTMLDivElement | null>(null);
   const hasLoadedRef = useRef(false);
   const hasPlaybackRef = useRef(false);
+  const hasVidriftStateRef = useRef(false);
+  const activeVidriftOriginRef = useRef<string>(getVidRiftOrigin());
+  const pendingResumeRef = useRef<number | null>(null);
+  const vidriftTimeRef = useRef<number>(0);
+  const vidriftNoticeIdRef = useRef<number>(0);
+  const vidriftNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+  const vidriftMobileFillRef = useRef(false);
+  const isTheaterRef = useRef(false);
+  const wasNativeFullscreenRef = useRef(false);
+  const exitRestoreTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestProgressRef = useRef<{ progress: number; duration: number } | null>(
     null
   );
@@ -388,6 +445,7 @@ export function VidfastPlayer({
       prevTrackingKeyRef.current = trackingKey;
       latestProgressRef.current = null;
       lastSavedRef.current = null;
+      vidriftTimeRef.current = 0;
     }
   });
   const { theme } = useTheme();
@@ -403,15 +461,68 @@ export function VidfastPlayer({
     useState<SourcePreference>("auto");
   const [skippedSources, setSkippedSources] = useState<StreamSourceId[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [useVidriftCustomUi, setUseVidriftCustomUi] = useState(true);
+  const [vidriftState, setVidriftState] = useState<VidriftState | null>(null);
+  const [vidriftTime, setVidriftTime] = useState(0);
+  const [vidriftTimeUpdatedAt, setVidriftTimeUpdatedAt] = useState(0);
+  const [vidriftDuration, setVidriftDuration] = useState(0);
+  const [vidriftUiVisible, setVidriftUiVisible] = useState(true);
+  const [vidriftHasInteracted, setVidriftHasInteracted] = useState(false);
+  const [vidriftPassThrough, setVidriftPassThrough] = useState(false);
+  const [vidriftNotice, setVidriftNotice] =
+    useState<VidriftCommandNotice | null>(null);
+  const [vidriftNextUpVisible, setVidriftNextUpVisible] = useState(false);
+  const [vidriftMobileFill, setVidriftMobileFill] = useState(false);
+  const [vidriftPointerWakeTick, setVidriftPointerWakeTick] = useState(0);
+  const lastPointerWakeRef = useRef(0);
 
   const isExpanded = isTheater || isNativeFullscreen;
+  const isExpandedRef = useRef(isExpanded);
+  useEffect(() => {
+    isExpandedRef.current = isExpanded;
+    vidriftMobileFillRef.current = vidriftMobileFill;
+  }, [isExpanded, vidriftMobileFill]);
 
-  // Restore saved stream preference & session-skipped sources on client mount
+  const sendVidrift = useCallback((message: Record<string, unknown>) => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        message,
+        activeVidriftOriginRef.current || getVidRiftOrigin()
+      );
+    } catch {
+      // Ignore cross-origin postMessage errors
+    }
+  }, []);
+
+  const showVidriftNotice = useCallback((message: string, ms = 5000) => {
+    const id = ++vidriftNoticeIdRef.current;
+    setVidriftNotice({ message, id });
+    if (vidriftNoticeTimerRef.current) {
+      clearTimeout(vidriftNoticeTimerRef.current);
+    }
+    vidriftNoticeTimerRef.current = setTimeout(() => {
+      setVidriftNotice((curr) => (curr?.id === id ? null : curr));
+    }, ms);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (vidriftNoticeTimerRef.current) {
+        clearTimeout(vidriftNoticeTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Restore saved stream preference, VidRift UI mode & session-skipped sources on client mount
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(SOURCE_STORAGE_KEY);
       if (saved === "auto" || isValidStreamSource(saved)) {
         queueMicrotask(() => setSourcePreference(saved));
+      }
+      const savedVidriftUi = window.localStorage.getItem(VIDRIFT_CUSTOM_UI_KEY);
+      if (savedVidriftUi === "native") {
+        queueMicrotask(() => setUseVidriftCustomUi(false));
       }
       const rawSkipped = window.sessionStorage.getItem(SKIPPED_SOURCES_KEY);
       if (rawSkipped) {
@@ -443,15 +554,30 @@ export function VidfastPlayer({
       : (sources?.find((s) => s.id === sourcePreference) ?? sources?.[0]);
 
   const rawActiveUrl = activeSource?.url ?? embedUrl;
-  const themedActiveUrl =
-    activeSource?.id === "vidora" ||
-      activeSource?.id === "vidlink" ||
-      activeSource?.id === "vidcore"
+  const isVidRiftActive = activeSource?.id === "vidrift";
+  const themedActiveUrl = isVidRiftActive
+    ? applyVidRiftEmbedParams(rawActiveUrl, {
+        title,
+        brandColor: THEME_PLAYER_COLORS[theme].primaryColor,
+        poster: posterUrl ?? undefined,
+        watermark: !useVidriftCustomUi,
+        download: !useVidriftCustomUi,
+        font: "Inter",
+        autoskip: true,
+        autonext: false,
+        exit: !useVidriftCustomUi && Boolean(backHref || onExit),
+        fsParent: true,
+        mobileSheets: useVidriftCustomUi ? undefined : "fullscreen",
+        hide: useVidriftCustomUi ? VIDRIFT_ALL_HIDDEN_CONTROLS : undefined,
+      })
+    : activeSource?.id === "vidora" ||
+        activeSource?.id === "vidlink" ||
+        activeSource?.id === "vidcore"
       ? applyPlayerThemeParams(
-        rawActiveUrl,
-        THEME_PLAYER_COLORS[theme],
-        activeSource.id === "vidcore" ? "theme-only" : "full"
-      )
+          rawActiveUrl,
+          THEME_PLAYER_COLORS[theme],
+          activeSource.id === "vidcore" ? "theme-only" : "full"
+        )
       : rawActiveUrl;
   const activeUrl =
     activeSource?.id === "vidlink"
@@ -462,15 +588,60 @@ export function VidfastPlayer({
   const [loadedFrameKey, setLoadedFrameKey] = useState<string | null>(null);
   const isIframeLoading = loadedFrameKey !== frameKey;
 
-  // Reset per-frame playback/load flags and hide loading overlay after 4s fallback
+  // Reset per-frame playback/load flags and hide loading overlay after 4s fallback.
+  // Also retry vidrift:get-state shortly after load in case the iframe attaches its listener after onLoad fires.
   useEffect(() => {
     hasLoadedRef.current = false;
     hasPlaybackRef.current = false;
+    hasVidriftStateRef.current = false;
     const timer = setTimeout(() => {
       setLoadedFrameKey(frameKey);
     }, 4000);
-    return () => clearTimeout(timer);
-  }, [frameKey]);
+    const retry1 = isVidRiftActive
+      ? setTimeout(() => {
+          if (!hasVidriftStateRef.current) {
+            sendVidrift({ type: "vidrift:get-state" });
+          }
+        }, 700)
+      : null;
+    const retry2 = isVidRiftActive
+      ? setTimeout(() => {
+          if (!hasVidriftStateRef.current) {
+            sendVidrift({ type: "vidrift:get-state" });
+          }
+        }, 1800)
+      : null;
+    return () => {
+      clearTimeout(timer);
+      if (retry1) clearTimeout(retry1);
+      if (retry2) clearTimeout(retry2);
+    };
+  }, [frameKey, isVidRiftActive, sendVidrift]);
+
+  // Keep VidRift informed of fullscreen state and next-episode metadata
+  useEffect(() => {
+    if (!isVidRiftActive || !hasLoadedRef.current) return;
+    sendVidrift({ type: "vidrift:fullscreen-state", on: isExpanded });
+  }, [isExpanded, isVidRiftActive, sendVidrift]);
+
+  useEffect(() => {
+    if (!isVidRiftActive || !hasLoadedRef.current) return;
+    if (tracking?.mediaType === "tv") {
+      sendVidrift({
+        type: "vidrift:nextup-info",
+        next: nextEpisode
+          ? {
+              season: nextEpisode.season,
+              episode: nextEpisode.episode,
+              ...(nextEpisode.name ? { name: nextEpisode.name } : {}),
+              ...(nextEpisode.still?.startsWith("https://")
+                ? { still: nextEpisode.still }
+                : {}),
+            }
+          : null,
+      });
+    }
+  }, [isVidRiftActive, nextEpisode, sendVidrift, tracking?.mediaType]);
 
   const advanceToNextSource = useCallback(
     (options: { allowWrap: boolean; reasonPrefix?: string }) => {
@@ -624,11 +795,14 @@ export function VidfastPlayer({
     };
   }, [savePlaybackProgress]);
 
-  // Listen to player postMessage signals to lock Auto on playback, fail over on fatal errors, and sync progress
+  // Listen to player postMessage signals to lock Auto on playback, fail over on fatal errors,
+  // drive VidRift's custom controls API, and sync progress to MongoDB.
   useEffect(() => {
     function handlePlayerMessage(event: MessageEvent) {
       const origin = (event.origin || "").toLowerCase();
+      const fromVidRift = isVidRiftOrigin(origin);
       if (
+        !fromVidRift &&
         !origin.includes("vidfast") &&
         !origin.includes("cinesrc") &&
         !origin.includes("vidora") &&
@@ -636,6 +810,221 @@ export function VidfastPlayer({
         !origin.includes("vidcore")
       ) {
         return;
+      }
+
+      // Dedicated VidRift bidirectional API handling
+      if (fromVidRift && event.data && typeof event.data === "object") {
+        activeVidriftOriginRef.current = event.origin;
+        const msg = event.data as Record<string, unknown>;
+        const type = String(msg.type || "");
+
+        if (type === "vidrift:state") {
+          hasVidriftStateRef.current = true;
+          const nextState: VidriftState = {
+            tmdbId: typeof msg.tmdbId === "number" ? msg.tmdbId : undefined,
+            mediaType:
+              msg.mediaType === "movie" || msg.mediaType === "tv"
+                ? msg.mediaType
+                : undefined,
+            season: typeof msg.season === "number" ? msg.season : null,
+            episode: typeof msg.episode === "number" ? msg.episode : null,
+            anilist:
+              msg.anilist && typeof msg.anilist === "object"
+                ? (msg.anilist as VidriftState["anilist"])
+                : null,
+            paused: Boolean(msg.paused),
+            currentTime: toFiniteNumber(msg.currentTime) ?? 0,
+            duration: toFiniteNumber(msg.duration) ?? 0,
+            volume: toFiniteNumber(msg.volume) ?? 1,
+            muted: Boolean(msg.muted),
+            speed: toFiniteNumber(msg.speed) ?? 1,
+            server: typeof msg.server === "string" ? msg.server : undefined,
+            servers: Array.isArray(msg.servers)
+              ? (msg.servers as VidriftState["servers"])
+              : [],
+            source: typeof msg.source === "string" ? msg.source : undefined,
+            sources: Array.isArray(msg.sources)
+              ? (msg.sources as VidriftState["sources"])
+              : [],
+            quality: typeof msg.quality === "string" ? msg.quality : undefined,
+            qualities: Array.isArray(msg.qualities)
+              ? (msg.qualities as VidriftState["qualities"])
+              : [],
+            audio: typeof msg.audio === "string" ? msg.audio : undefined,
+            audios: Array.isArray(msg.audios)
+              ? (msg.audios as VidriftState["audios"])
+              : [],
+            subtitle:
+              typeof msg.subtitle === "string" ? msg.subtitle : undefined,
+            subtitles: Array.isArray(msg.subtitles)
+              ? (msg.subtitles as VidriftState["subtitles"])
+              : [],
+            subtitleStyle:
+              msg.subtitleStyle && typeof msg.subtitleStyle === "object"
+                ? (msg.subtitleStyle as VidriftState["subtitleStyle"])
+                : undefined,
+            subtitleOffset: toFiniteNumber(msg.subtitleOffset) ?? 0,
+            cast:
+              msg.cast === "unavailable" ||
+              msg.cast === "available" ||
+              msg.cast === "connecting" ||
+              msg.cast === "connected"
+                ? msg.cast
+                : undefined,
+          };
+
+          setVidriftState(nextState);
+          if (nextState.duration > 0) {
+            setVidriftDuration(nextState.duration);
+          }
+          if (nextState.currentTime >= 0) {
+            vidriftTimeRef.current = nextState.currentTime;
+            setVidriftTime(nextState.currentTime);
+            setVidriftTimeUpdatedAt(Date.now());
+          }
+          if (!nextState.paused || nextState.currentTime > 0 || nextState.duration > 0) {
+            hasPlaybackRef.current = true;
+            setVidriftHasInteracted(true);
+          }
+        } else if (type === "vidrift:ui-visible") {
+          setVidriftUiVisible(true);
+        } else if (type === "vidrift:ui-hidden") {
+          setVidriftUiVisible(false);
+        } else if (type === "vidrift:paused") {
+          setVidriftHasInteracted(true);
+          setVidriftState((prev) => (prev ? { ...prev, paused: true } : prev));
+          const t = toFiniteNumber(msg.currentTime);
+          if (t !== null && t >= 0) {
+            vidriftTimeRef.current = t;
+            setVidriftTime(t);
+            setVidriftTimeUpdatedAt(Date.now());
+          }
+        } else if (type === "vidrift:unpaused") {
+          hasPlaybackRef.current = true;
+          setVidriftHasInteracted(true);
+          setVidriftPassThrough(false);
+          setVidriftState((prev) => (prev ? { ...prev, paused: false } : prev));
+          const t = toFiniteNumber(msg.currentTime);
+          if (t !== null && t >= 0) {
+            vidriftTimeRef.current = t;
+            setVidriftTime(t);
+            setVidriftTimeUpdatedAt(Date.now());
+          }
+        } else if (type === "vidrift:progress") {
+          hasPlaybackRef.current = true;
+          setVidriftHasInteracted(true);
+          setVidriftPassThrough(false);
+          const t = toFiniteNumber(msg.currentTime);
+          const d = toFiniteNumber(msg.duration);
+          if (t !== null && t >= 0) {
+            vidriftTimeRef.current = t;
+            setVidriftTime(t);
+            setVidriftTimeUpdatedAt(Date.now());
+          }
+          if (d !== null && d > 0) {
+            setVidriftDuration(d);
+          }
+        } else if (type === "vidrift:nextup") {
+          setVidriftNextUpVisible(true);
+        } else if (type === "vidrift:nextup-play") {
+          setVidriftNextUpVisible(false);
+          onNextEpisode?.();
+        } else if (type === "vidrift:ended") {
+          setVidriftNextUpVisible(false);
+          setVidriftState((prev) => (prev ? { ...prev, paused: true } : prev));
+        } else if (type === "vidrift:unreleased") {
+          const airDate =
+            typeof msg.airDate === "string" && msg.airDate
+              ? ` (${msg.airDate})`
+              : "";
+          showVidriftNotice(`Not released yet${airDate}.`, 7000);
+        } else if (type === "vidrift:wont-play") {
+          if (sourcePreference === "auto") {
+            advanceToNextSource({
+              allowWrap: false,
+              reasonPrefix: "couldn't play this title",
+            });
+            return;
+          }
+          const reason =
+            typeof msg.reason === "string" && msg.reason
+              ? msg.reason
+              : "No working stream found on VidRift.";
+          showVidriftNotice(reason, 7000);
+        } else if (type === "vidrift:exit") {
+          if (isExpandedRef.current) {
+            const doc = document as FullscreenDocument;
+            const fsEl =
+              doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+            setIsTheater(false);
+            if (fsEl) {
+              void (doc.exitFullscreen?.() ?? doc.webkitExitFullscreen?.());
+            }
+            restorePortraitOrientation(true);
+          } else if (onExit) {
+            onExit();
+          } else if (backHref) {
+            router.push(backHref);
+          }
+          return;
+        } else if (type === "vidrift:fullscreen") {
+          const on = Boolean(msg.on);
+          const fill = Boolean(msg.fill);
+          if (fill || vidriftMobileFillRef.current) {
+            setVidriftMobileFill(on);
+            sendVidrift({ type: "vidrift:fullscreen-state", on });
+          } else if (on) {
+            const stage = playerStageRef.current;
+            if (stage?.requestFullscreen) {
+              stage
+                .requestFullscreen({ navigationUI: "hide" })
+                .then(() => {
+                  wasNativeFullscreenRef.current = true;
+                  lockLandscapeOrientation();
+                  sendVidrift({ type: "vidrift:fullscreen-state", on: true });
+                })
+                .catch(() => {
+                  setIsTheater(true);
+                  lockLandscapeOrientation();
+                  sendVidrift({ type: "vidrift:fullscreen-state", on: true });
+                });
+            } else {
+              setIsTheater(true);
+              lockLandscapeOrientation();
+              sendVidrift({ type: "vidrift:fullscreen-state", on: true });
+            }
+          } else {
+            const doc = document as FullscreenDocument;
+            const fsEl =
+              doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+            setIsTheater(false);
+            if (fsEl) {
+              void (doc.exitFullscreen?.() ?? doc.webkitExitFullscreen?.());
+            }
+            restorePortraitOrientation(true);
+            sendVidrift({ type: "vidrift:fullscreen-state", on: false });
+          }
+          return;
+        } else if (type === "vidrift:command-error") {
+          const reason = String(msg.reason || "");
+          if (reason === "click-required") {
+            const field = String(msg.field || msg.command || "");
+            setVidriftPassThrough(true);
+            showVidriftNotice(
+              field.includes("cast")
+                ? "Tap the Cast button inside the video to pick a TV."
+                : "Click inside the player once to enable sound & controls.",
+              6000
+            );
+          } else if (reason === "not-ready") {
+            showVidriftNotice("Video is still loading — try again in a moment.");
+          } else if (reason === "unavailable") {
+            showVidriftNotice("No Cast device available right now.");
+          } else if (reason === "invalid") {
+            showVidriftNotice("That option isn't available for this stream.");
+          }
+          return;
+        }
       }
 
       const { isPlayback, isFatalError } = readMessageSignals(event.data);
@@ -677,7 +1066,17 @@ export function VidfastPlayer({
 
     window.addEventListener("message", handlePlayerMessage);
     return () => window.removeEventListener("message", handlePlayerMessage);
-  }, [advanceToNextSource, savePlaybackProgress, sourcePreference]);
+  }, [
+    advanceToNextSource,
+    backHref,
+    onExit,
+    onNextEpisode,
+    router,
+    savePlaybackProgress,
+    sendVidrift,
+    showVidriftNotice,
+    sourcePreference,
+  ]);
 
   // Auto-dismiss status notice after 6s
   useEffect(() => {
@@ -733,10 +1132,6 @@ export function VidfastPlayer({
     }
     setSourceMenuOpen((prev) => !prev);
   }
-
-  const isTheaterRef = useRef(false);
-  const wasNativeFullscreenRef = useRef(false);
-  const exitRestoreTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     isTheaterRef.current = isTheater;
@@ -866,9 +1261,9 @@ export function VidfastPlayer({
   function handleSelectPreference(pref: SourcePreference) {
     setStatusMessage(null);
     if (pref === "auto") {
-      // Switching to Auto starts cleanly from the first healthy source
+      // Switching to Auto starts cleanly from the first healthy source (VidRift default)
       persistSkipped([]);
-      const firstId = sources?.[0]?.id ?? "vidfast";
+      const firstId = sources?.[0]?.id ?? "vidrift";
       onSourceChange?.(firstId);
     } else {
       onSourceChange?.(pref);
@@ -887,8 +1282,30 @@ export function VidfastPlayer({
     }
   }
 
-  // Lock background scroll in theater mode or mobile source bottom sheet
-  useBodyScrollLock(isTheater || (sourceMenuOpen && isMobileView));
+  // Lock background scroll in theater mode, mobile sheet fill, or mobile source bottom sheet
+  useBodyScrollLock(
+    isTheater || vidriftMobileFill || (sourceMenuOpen && isMobileView)
+  );
+
+  const toggleVidriftUiMode = useCallback(() => {
+    if (vidriftTimeRef.current >= 5) {
+      pendingResumeRef.current = vidriftTimeRef.current;
+    }
+    setVidriftNextUpVisible(false);
+    setVidriftMobileFill(false);
+    setUseVidriftCustomUi((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(
+          VIDRIFT_CUSTOM_UI_KEY,
+          next ? "custom" : "native"
+        );
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (!isTheater) return;
@@ -1034,7 +1451,7 @@ export function VidfastPlayer({
                             )}
                           </div>
                           <p className="truncate text-[11px] text-[var(--text-muted)]">
-                            Smart backup — auto-switches if needed
+                            Starts on VidRift (Recommended) · auto-switches if needed
                           </p>
                         </div>
                       </div>
@@ -1053,17 +1470,31 @@ export function VidfastPlayer({
                           sourcePreference === "auto" &&
                           activeSource?.id === src.id;
                         const isSkipped = skippedSources.includes(src.id);
+                        const isRecommended = src.id === "vidrift";
+                        const isFastest = src.id === "vidfast";
 
                         return (
                           <button
                             key={src.id}
                             type="button"
                             onClick={() => handleSelectPreference(src.id)}
-                            className={`flex cursor-pointer flex-col justify-between gap-2 rounded-xl border p-2.5 text-left transition ${isManualActive
-                              ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)] shadow-sm"
+                            className={`flex cursor-pointer flex-col justify-between gap-2 rounded-xl border p-2.5 text-left transition ${
+                              isRecommended ? "nf-rec-card" : ""
+                            } ${isManualActive
+                              ? isRecommended
+                                ? "border-amber-400 bg-amber-500/14 text-[var(--text-primary)] shadow-[0_0_22px_-10px_rgba(245,158,11,0.55)]"
+                                : isFastest
+                                  ? "border-emerald-400 bg-emerald-500/12 text-[var(--text-primary)] shadow-[0_0_20px_-10px_rgba(16,185,129,0.45)]"
+                                  : "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)] shadow-sm"
                               : isAutoRunning
-                                ? "border-[var(--accent)]/45 bg-[var(--bg-elevated)] text-[var(--text-primary)]"
-                                : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 text-[var(--text-primary)] hover:border-[var(--accent)]/40 hover:bg-[var(--bg-elevated)]"
+                                ? isRecommended
+                                  ? "border-amber-400/80 bg-amber-500/10 text-[var(--text-primary)] shadow-[0_0_20px_-10px_rgba(245,158,11,0.45)]"
+                                  : "border-[var(--accent)]/60 bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                                : isRecommended
+                                  ? "border-amber-500/45 bg-amber-500/8 text-[var(--text-primary)] shadow-[0_0_18px_-12px_rgba(245,158,11,0.4)] hover:border-amber-400/80"
+                                  : isFastest
+                                    ? "border-emerald-500/40 bg-emerald-500/6 text-[var(--text-primary)] hover:border-emerald-400/75"
+                                    : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 text-[var(--text-primary)] hover:border-[var(--accent)]/40 hover:bg-[var(--bg-elevated)]"
                               }`}
                           >
                             <div className="flex w-full items-center justify-between gap-1">
@@ -1071,9 +1502,23 @@ export function VidfastPlayer({
                                 {src.label}
                               </span>
                               {isManualActive ? (
-                                <Check className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                                <Check
+                                  className={`h-4 w-4 shrink-0 ${
+                                    isRecommended
+                                      ? "text-amber-500 dark:text-amber-300"
+                                      : isFastest
+                                        ? "text-emerald-500 dark:text-emerald-400"
+                                        : "text-[var(--accent)]"
+                                  }`}
+                                />
                               ) : isAutoRunning ? (
-                                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                                <span
+                                  className={`h-2 w-2 rounded-full ${
+                                    isRecommended
+                                      ? "bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]"
+                                      : "bg-emerald-400"
+                                  }`}
+                                />
                               ) : isSkipped ? (
                                 <span className="text-[9px] font-semibold uppercase text-[var(--text-muted)]">
                                   Skipped
@@ -1083,14 +1528,24 @@ export function VidfastPlayer({
                             <div className="flex flex-wrap gap-1">
                               {meta.tags.map((tag, idx) => {
                                 const colorClass =
-                                  idx === 0
-                                    ? PRIMARY_TAG_STYLE
-                                    : DEFAULT_TAG_STYLE;
+                                  tag === "Recommended"
+                                    ? RECOMMENDED_TAG_STYLE
+                                    : tag === "Fastest"
+                                      ? FASTEST_TAG_STYLE
+                                      : idx === 0
+                                        ? PRIMARY_TAG_STYLE
+                                        : DEFAULT_TAG_STYLE;
                                 return (
                                   <span
                                     key={tag}
-                                    className={`inline-flex items-center rounded-full border px-1.5 py-[1px] text-[9px] font-semibold leading-tight ${colorClass}`}
+                                    className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-[1px] text-[9px] font-semibold leading-tight ${colorClass}`}
                                   >
+                                    {tag === "Recommended" && (
+                                      <Sparkles className="nf-sparkle-twinkle h-2.5 w-2.5" />
+                                    )}
+                                    {tag === "Fastest" && (
+                                      <Zap className="nf-bolt-pulse h-2.5 w-2.5" />
+                                    )}
                                     {tag}
                                   </span>
                                 );
@@ -1147,6 +1602,27 @@ export function VidfastPlayer({
               </button>
             )}
 
+            {isVidRiftActive && (
+              <button
+                type="button"
+                onClick={toggleVidriftUiMode}
+                title={
+                  useVidriftCustomUi
+                    ? "Switch to VidRift's built-in player UI (includes Downloads)"
+                    : "Switch back to custom NextFlix controls"
+                }
+                aria-label="Toggle custom player UI"
+                className={`hidden h-10 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition sm:flex ${
+                  useVidriftCustomUi
+                    ? "border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent)]/60"
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                <span>{useVidriftCustomUi ? "Custom UI" : "Native UI"}</span>
+              </button>
+            )}
+
             {isTheater && (
               <button
                 type="button"
@@ -1189,6 +1665,32 @@ export function VidfastPlayer({
                   aria-label="Player actions"
                   className="absolute right-0 top-full z-40 mt-2 w-52 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)]/96 p-1.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
                 >
+                  {isVidRiftActive && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setActionsMenuOpen(false);
+                        toggleVidriftUiMode();
+                      }}
+                      className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-elevated)] sm:hidden"
+                    >
+                      <SlidersHorizontal className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                      <div className="min-w-0">
+                        <div className="leading-tight">
+                          {useVidriftCustomUi
+                            ? "Native Player"
+                            : "Custom Player"}
+                        </div>
+                        <div className="text-[10px] font-normal text-[var(--text-muted)]">
+                          {useVidriftCustomUi
+                            ? "Downloads, SRT & sleep timer"
+                            : "Back to NextFlix controls"}
+                        </div>
+                      </div>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     role="menuitem"
@@ -1264,19 +1766,40 @@ export function VidfastPlayer({
       <div
         className={
           isTheater
-            ? "relative flex-1 w-full bg-black"
-            : "mx-auto w-full max-w-[calc(82vh*16/9)] overflow-hidden bg-black sm:rounded-b-2xl"
+            ? "relative flex flex-1 w-full bg-black"
+            : "w-full overflow-hidden bg-black sm:rounded-b-2xl"
         }
       >
         <div
-          ref={playerStageRef}
           className={
-            isExpanded
-              ? "relative h-full w-full bg-black"
-              : "relative w-full overflow-hidden bg-black pt-[56.25%]"
+            isTheater
+              ? "relative flex-1 w-full bg-black"
+              : "mx-auto w-full max-w-[calc(82vh*16/9)] bg-black"
+          }
+        >
+        <div
+          ref={playerStageRef}
+          onMouseMove={
+            isVidRiftActive && useVidriftCustomUi
+              ? () => {
+                  const now = Date.now();
+                  if (now - lastPointerWakeRef.current > 400) {
+                    lastPointerWakeRef.current = now;
+                    setVidriftPointerWakeTick((n) => n + 1);
+                  }
+                }
+              : undefined
+          }
+          className={
+            vidriftMobileFill
+              ? "fixed inset-0 z-50 h-[100dvh] w-full bg-black"
+              : isExpanded
+                ? "relative h-full w-full bg-black"
+                : "relative w-full overflow-hidden bg-black pt-[56.25%]"
           }
         >
           <iframe
+            ref={iframeRef}
             key={frameKey}
             src={activeUrl}
             title={title}
@@ -1285,12 +1808,89 @@ export function VidfastPlayer({
             onLoad={() => {
               hasLoadedRef.current = true;
               setLoadedFrameKey(frameKey);
+              if (isVidRiftActive) {
+                activeVidriftOriginRef.current = getVidRiftOrigin();
+                sendVidrift({ type: "vidrift:get-state" });
+                sendVidrift({
+                  type: "vidrift:fullscreen-state",
+                  on: isExpandedRef.current,
+                });
+                if (trackingRef.current?.mediaType === "tv") {
+                  sendVidrift({
+                    type: "vidrift:nextup-info",
+                    next: nextEpisode
+                      ? {
+                          season: nextEpisode.season,
+                          episode: nextEpisode.episode,
+                          ...(nextEpisode.name
+                            ? { name: nextEpisode.name }
+                            : {}),
+                          ...(nextEpisode.still?.startsWith("https://")
+                            ? { still: nextEpisode.still }
+                            : {}),
+                        }
+                      : null,
+                  });
+                }
+                const resumeAt =
+                  pendingResumeRef.current ??
+                  (startAt && startAt >= 10 ? startAt : null);
+                if (resumeAt && resumeAt >= 5) {
+                  sendVidrift({
+                    type: "vidrift:resume",
+                    currentTime: resumeAt,
+                  });
+                  pendingResumeRef.current = null;
+                }
+              }
             }}
             className="absolute inset-0 block h-full w-full border-0"
             allowFullScreen
             allow="autoplay *; encrypted-media *; picture-in-picture *; fullscreen *"
-            referrerPolicy="origin"
+            referrerPolicy="strict-origin-when-cross-origin"
           />
+
+          {isVidRiftActive && useVidriftCustomUi && !isIframeLoading && (
+            <VidriftCustomControls
+              state={vidriftState}
+              currentTime={vidriftTime}
+              currentTimeUpdatedAt={vidriftTimeUpdatedAt}
+              duration={vidriftDuration || tracking?.durationSeconds || 0}
+              title={title}
+              subtitle={subtitle}
+              isExpanded={isExpanded}
+              uiVisibleFromPlayer={vidriftUiVisible}
+              pointerWakeTick={vidriftPointerWakeTick}
+              hasInteracted={vidriftHasInteracted}
+              passThrough={vidriftPassThrough}
+              notice={vidriftNotice}
+              onDismissNotice={() => setVidriftNotice(null)}
+              nextEpisode={nextEpisode}
+              nextUpVisible={vidriftNextUpVisible}
+              onDismissNextUp={() => setVidriftNextUpVisible(false)}
+              onPlayNextEpisode={
+                onNextEpisode
+                  ? () => {
+                      setVidriftNextUpVisible(false);
+                      onNextEpisode();
+                    }
+                  : undefined
+              }
+              onToggleFullscreen={() => void handleToggleFullscreen()}
+              onExit={
+                isExpanded
+                  ? () => void handleToggleFullscreen()
+                  : onExit ?? (backHref ? () => router.push(backHref) : undefined)
+              }
+              onSwitchToNativeUi={toggleVidriftUiMode}
+              send={sendVidrift}
+              onOptimisticSeek={(t) => {
+                vidriftTimeRef.current = t;
+                setVidriftTime(t);
+                setVidriftTimeUpdatedAt(Date.now());
+              }}
+            />
+          )}
 
           {isIframeLoading && (
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/80 backdrop-blur-xs">
@@ -1300,6 +1900,7 @@ export function VidfastPlayer({
               </p>
             </div>
           )}
+        </div>
         </div>
       </div>
 
@@ -1354,7 +1955,7 @@ export function VidfastPlayer({
                       Smart Auto
                     </div>
                     <div className="text-[11px] text-[var(--text-muted)]">
-                      Smart auto-switch if needed
+                      Starts on VidRift (Recommended) · auto-switches
                     </div>
                   </div>
                 </div>
@@ -1371,17 +1972,31 @@ export function VidfastPlayer({
                   const isAutoRunning =
                     sourcePreference === "auto" && activeSource?.id === src.id;
                   const isSkipped = skippedSources.includes(src.id);
+                  const isRecommended = src.id === "vidrift";
+                  const isFastest = src.id === "vidfast";
 
                   return (
                     <button
                       key={src.id}
                       type="button"
                       onClick={() => handleSelectPreference(src.id)}
-                      className={`flex min-h-[60px] cursor-pointer flex-col justify-between gap-1 rounded-2xl border px-3.5 py-2.5 text-left transition active:scale-[0.98] ${isManualActive
-                        ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                      className={`flex min-h-[60px] cursor-pointer flex-col justify-between gap-1 rounded-2xl border px-3.5 py-2.5 text-left transition active:scale-[0.98] ${
+                        isRecommended ? "nf-rec-card" : ""
+                      } ${isManualActive
+                        ? isRecommended
+                          ? "border-amber-400 bg-amber-500/14 text-[var(--text-primary)] shadow-[0_0_22px_-10px_rgba(245,158,11,0.5)]"
+                          : isFastest
+                            ? "border-emerald-400 bg-emerald-500/12 text-[var(--text-primary)]"
+                            : "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
                         : isAutoRunning
-                          ? "border-[var(--accent)]/45 bg-[var(--bg-elevated)] text-[var(--text-primary)]"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 text-[var(--text-primary)]"
+                          ? isRecommended
+                            ? "border-amber-400/80 bg-amber-500/10 text-[var(--text-primary)]"
+                            : "border-[var(--accent)]/60 bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                          : isRecommended
+                            ? "border-amber-500/45 bg-amber-500/8 text-[var(--text-primary)]"
+                            : isFastest
+                              ? "border-emerald-500/40 bg-emerald-500/6 text-[var(--text-primary)]"
+                              : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 text-[var(--text-primary)]"
                         }`}
                     >
                       <div className="flex w-full items-center justify-between gap-1.5">
@@ -1395,16 +2010,42 @@ export function VidfastPlayer({
                         </span>
 
                         {isManualActive ? (
-                          <Check className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                          <Check
+                            className={`h-4 w-4 shrink-0 ${
+                              isRecommended
+                                ? "text-amber-500 dark:text-amber-300"
+                                : isFastest
+                                  ? "text-emerald-500 dark:text-emerald-400"
+                                  : "text-[var(--accent)]"
+                            }`}
+                          />
                         ) : isAutoRunning ? (
-                          <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+                          <span
+                            className={`h-2 w-2 shrink-0 rounded-full ${
+                              isRecommended
+                                ? "bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]"
+                                : "bg-emerald-400"
+                            }`}
+                          />
                         ) : null}
                       </div>
 
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-[11px] font-medium text-[var(--text-muted)]">
-                          {meta.badge}
-                        </span>
+                        {isRecommended ? (
+                          <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-[1px] text-[9px] font-bold ${RECOMMENDED_TAG_STYLE}`}>
+                            <Sparkles className="nf-sparkle-twinkle h-2.5 w-2.5" />
+                            Recommended
+                          </span>
+                        ) : isFastest ? (
+                          <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-[1px] text-[9px] font-bold ${FASTEST_TAG_STYLE}`}>
+                            <Zap className="nf-bolt-pulse h-2.5 w-2.5" />
+                            Fastest
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                            {meta.badge}
+                          </span>
+                        )}
                         {isSkipped && !isAutoRunning && !isManualActive && (
                           <span className="text-[10px] font-semibold text-[var(--text-muted)]">
                             Skipped

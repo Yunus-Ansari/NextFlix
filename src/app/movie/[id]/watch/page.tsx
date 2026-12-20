@@ -7,6 +7,7 @@ import { WatchHistoryTracker } from "@/components/WatchHistoryTracker";
 import {
   getMovieEmbedUrl,
   getStreamSources,
+  getTmdbImageUrl,
   getTodayIsoDate,
   isMovieDetailsUnreleased,
 } from "@/lib/media";
@@ -78,6 +79,7 @@ export default async function MovieWatchPage({
           embedUrl={embedUrl}
           sources={sources}
           startAt={startAt}
+          posterUrl={getTmdbImageUrl(movie.backdrop_path, "w1280")}
           tracking={{
             tmdbId: movie.id,
             mediaType: "movie",

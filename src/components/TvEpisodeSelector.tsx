@@ -5,7 +5,12 @@ import { MinimalWatchBar } from "@/components/MinimalWatchBar";
 import { TvEpisodesPanel } from "@/components/TvEpisodesPanel";
 import { VidfastPlayer } from "@/components/VidfastPlayer";
 import { WatchHistoryTracker } from "@/components/WatchHistoryTracker";
-import { getStreamSources, getTvEmbedUrl } from "@/lib/media";
+import {
+  getStreamSources,
+  getTmdbImageUrl,
+  getTvEmbedUrl,
+  isVidRiftOrigin,
+} from "@/lib/media";
 import type { Genre, SeasonDetails, SeasonSummary } from "@/types/tmdb";
 
 interface TvEpisodeSelectorProps {
@@ -152,11 +157,13 @@ export function TvEpisodeSelector({
     }
   }, []);
 
-  // Listen for episode changes emitted by VidFast / CineSrc / Vidora / VidLink / VidCore inside the iframe
+  // Listen for episode changes emitted by VidRift / VidFast / CineSrc / Vidora / VidLink / VidCore inside the iframe
   useEffect(() => {
     function handleEmbedMessage(event: MessageEvent) {
       const origin = (event.origin || "").toLowerCase();
+      const fromVidRift = isVidRiftOrigin(origin);
       if (
+        !fromVidRift &&
         !origin.includes("vidfast") &&
         !origin.includes("cinesrc") &&
         !origin.includes("vidora") &&
@@ -164,6 +171,14 @@ export function TvEpisodeSelector({
         !origin.includes("vidcore")
       ) {
         return;
+      }
+
+      // Only react to explicit episode transitions on VidRift (not every progress/state tick)
+      if (fromVidRift) {
+        const msg = event.data as Record<string, unknown> | null;
+        if (!msg || typeof msg !== "object" || msg.type !== "vidrift:episode") {
+          return;
+        }
       }
 
       const parsed = extractEpisodeFromMessage(event.data, tvId);
@@ -219,6 +234,17 @@ export function TvEpisodeSelector({
   const hasNext =
     currentEpisodeIndex >= 0 &&
     currentEpisodeIndex < playingEpisodes.length - 1;
+  const nextEpisodeObj = hasNext
+    ? playingEpisodes[currentEpisodeIndex + 1]
+    : null;
+  const nextEpisodeInfo = nextEpisodeObj
+    ? {
+        season: displaySeason,
+        episode: nextEpisodeObj.episode_number,
+        name: nextEpisodeObj.name,
+        still: getTmdbImageUrl(nextEpisodeObj.still_path, "w300"),
+      }
+    : null;
 
   return (
     <div className="space-y-5">
@@ -238,6 +264,20 @@ export function TvEpisodeSelector({
       <VidfastPlayer
         embedUrl={embedUrl}
         sources={sources}
+        posterUrl={getTmdbImageUrl(
+          activeEpisodeObj?.still_path || backdropPath,
+          "w1280"
+        )}
+        nextEpisode={nextEpisodeInfo}
+        onNextEpisode={
+          nextEpisodeObj
+            ? () =>
+                handleEpisodeSelect(
+                  displaySeason,
+                  nextEpisodeObj.episode_number
+                )
+            : undefined
+        }
         startAt={
           displaySeason === initialSeason && displayEpisode === initialEpisode
             ? startAt

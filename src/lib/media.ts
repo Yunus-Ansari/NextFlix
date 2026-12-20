@@ -1,5 +1,15 @@
-// Client-safe helpers for building Vidfast, CineSrc, Vidora, VidLink & VidCore embed URLs and TMDB image URLs.
+// Client-safe helpers for building VidRift, Vidfast, CineSrc, Vidora, VidLink & VidCore embed URLs and TMDB image URLs.
 // You can edit base URLs in .env if any domain ever changes.
+
+const VIDRIFT_BASE_URL =
+  process.env.NEXT_PUBLIC_VIDRIFT_BASE_URL || "https://embed.vidrift.net";
+
+const VIDRIFT_BRAND_LOGO =
+  process.env.NEXT_PUBLIC_VIDRIFT_BRAND_LOGO?.trim() || "";
+
+const VIDRIFT_ENABLE_DOWNLOAD =
+  process.env.NEXT_PUBLIC_VIDRIFT_DOWNLOAD === "1" ||
+  process.env.NEXT_PUBLIC_VIDRIFT_DOWNLOAD === "true";
 
 const VIDFAST_BASE_URL =
   process.env.NEXT_PUBLIC_VIDFAST_BASE_URL || "https://vidfast.vc";
@@ -19,11 +29,74 @@ const VIDCORE_BASE_URL =
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
 
 export type StreamSourceId =
+  | "vidrift"
   | "vidfast"
   | "cinesrc"
   | "vidora"
   | "vidlink"
   | "vidcore";
+
+export interface VidRiftEmbedOptions {
+  title?: string;
+  brandColor?: string;
+  brandLogo?: string;
+  watermark?: boolean | string;
+  poster?: string | null;
+  uiScale?: number;
+  controlBg?: "solid";
+  font?: string;
+  muted?: boolean;
+  autoplay?: boolean;
+  autonext?: boolean;
+  autoskip?: boolean;
+  sub?: string;
+  exit?: boolean;
+  download?: boolean;
+  fsParent?: boolean;
+  mobileSheets?: "fullscreen" | "true";
+  /** List of VidRift UI controls to hide (e.g. for custom React controls) */
+  hide?: string[];
+}
+
+export const VIDRIFT_ALL_HIDDEN_CONTROLS = [
+  "progress",
+  "play",
+  "volume",
+  "skip",
+  "time",
+  "title",
+  "server",
+  "next",
+  "episodes",
+  "subtitles",
+  "settings",
+  "lock",
+  "pip",
+  "cast",
+  "fullscreen",
+  "gradient",
+  "pausecard",
+];
+
+/** Canonical origin for postMessage validation against VidRift embeds */
+export function getVidRiftOrigin(): string {
+  try {
+    return new URL(VIDRIFT_BASE_URL).origin;
+  } catch {
+    return "https://embed.vidrift.net";
+  }
+}
+
+export function isVidRiftOrigin(origin: string): boolean {
+  if (!origin) return false;
+  const normalized = origin.toLowerCase();
+  const configured = getVidRiftOrigin().toLowerCase();
+  return (
+    normalized === configured ||
+    normalized === "https://embed.vidrift.net" ||
+    normalized === "https://embed.vidrift.in"
+  );
+}
 
 export interface VidoraThemeColors {
   primaryColor: string;
@@ -41,6 +114,135 @@ export interface StreamSourceOption {
   id: StreamSourceId;
   label: string;
   url: string;
+}
+
+function applyVidRiftOptionsToUrl(
+  url: URL,
+  options: VidRiftEmbedOptions = {}
+): void {
+  const {
+    title,
+    brandColor,
+    brandLogo,
+    watermark,
+    poster,
+    uiScale,
+    controlBg,
+    font,
+    muted,
+    autoplay,
+    autonext,
+    autoskip,
+    sub,
+    exit,
+    download,
+    fsParent,
+    mobileSheets,
+    hide,
+  } = options;
+
+  if (title) url.searchParams.set("title", title);
+  if (brandColor) {
+    url.searchParams.set("brandColor", brandColor.replace(/^#/, ""));
+  }
+
+  const effectiveLogo = (brandLogo ?? VIDRIFT_BRAND_LOGO).trim();
+  if (effectiveLogo.startsWith("https://")) {
+    url.searchParams.set("brandLogo", effectiveLogo);
+    if (watermark === true) {
+      url.searchParams.set("watermark", "1");
+    }
+  }
+  if (typeof watermark === "string" && watermark.startsWith("https://")) {
+    url.searchParams.set("watermark", watermark);
+  }
+
+  if (poster && poster.startsWith("https://")) {
+    url.searchParams.set("poster", poster);
+  }
+  if (typeof uiScale === "number" && Number.isFinite(uiScale)) {
+    const clamped = Math.min(2.5, Math.max(0.5, uiScale));
+    url.searchParams.set("uiScale", String(clamped));
+  }
+  if (controlBg === "solid") url.searchParams.set("controlBg", "solid");
+  if (font) url.searchParams.set("font", font);
+  if (muted) url.searchParams.set("muted", "1");
+  if (autoplay === false) url.searchParams.set("autoplay", "0");
+  if (autonext === false) url.searchParams.set("autonext", "0");
+  else if (autonext === true) url.searchParams.set("autonext", "1");
+  if (autoskip) url.searchParams.set("autoskip", "1");
+  if (sub) url.searchParams.set("sub", sub);
+  if (exit) url.searchParams.set("exit", "1");
+  if (download ?? VIDRIFT_ENABLE_DOWNLOAD) {
+    url.searchParams.set("download", "1");
+  }
+  if (fsParent) url.searchParams.set("fs", "parent");
+  if (mobileSheets) url.searchParams.set("mobileSheets", mobileSheets);
+  if (hide && hide.length > 0) {
+    url.searchParams.set("hide", hide.join(","));
+  }
+}
+
+/**
+ * Builds the VidRift iframe URL for a movie.
+ * Example: https://embed.vidrift.net/embed/movie/550
+ */
+export function getVidRiftMovieEmbedUrl(
+  tmdbId: number | string,
+  options?: VidRiftEmbedOptions
+): string {
+  const url = new URL(`${VIDRIFT_BASE_URL}/embed/movie/${tmdbId}`);
+  applyVidRiftOptionsToUrl(url, options);
+  return url.toString();
+}
+
+/**
+ * Builds the VidRift iframe URL for a TV series episode.
+ * Example: https://embed.vidrift.net/embed/tv/95396/1/1
+ */
+export function getVidRiftTvEmbedUrl(
+  tmdbId: number | string,
+  season: number | string = 1,
+  episode: number | string = 1,
+  options?: VidRiftEmbedOptions
+): string {
+  const url = new URL(
+    `${VIDRIFT_BASE_URL}/embed/tv/${tmdbId}/${season}/${episode}`
+  );
+  applyVidRiftOptionsToUrl(url, options);
+  return url.toString();
+}
+
+/**
+ * Builds the VidRift iframe URL for an AniList anime entry.
+ * Example: https://embed.vidrift.net/embed/anilist/16498/1?dub=1
+ */
+export function getVidRiftAniListEmbedUrl(
+  anilistId: number | string,
+  episode?: number | string,
+  options?: VidRiftEmbedOptions & { dub?: boolean }
+): string {
+  const suffix = episode !== undefined && episode !== "" ? `/${episode}` : "";
+  const url = new URL(`${VIDRIFT_BASE_URL}/embed/anilist/${anilistId}${suffix}`);
+  if (options?.dub) url.searchParams.set("dub", "1");
+  applyVidRiftOptionsToUrl(url, options);
+  return url.toString();
+}
+
+/**
+ * Updates VidRift embed URL parameters (theme color, poster, title, UI hiding, etc.).
+ */
+export function applyVidRiftEmbedParams(
+  embedUrl: string,
+  options: VidRiftEmbedOptions
+): string {
+  try {
+    const url = new URL(embedUrl);
+    applyVidRiftOptionsToUrl(url, options);
+    return url.toString();
+  } catch {
+    return embedUrl;
+  }
 }
 
 /**
@@ -206,7 +408,7 @@ export function applyPlayerThemeParams(
 }
 
 /**
- * Returns VidFast, CineSrc, Vidora, VidLink, and VidCore embed sources for a movie or TV episode.
+ * Returns VidRift, VidFast, CineSrc, Vidora, VidLink, and VidCore embed sources for a movie or TV episode.
  */
 export function getStreamSources(params: {
   mediaType: "movie" | "tv";
@@ -218,6 +420,11 @@ export function getStreamSources(params: {
 
   if (mediaType === "tv") {
     return [
+      {
+        id: "vidrift",
+        label: "VidRift",
+        url: getVidRiftTvEmbedUrl(tmdbId, season, episode),
+      },
       {
         id: "vidfast",
         label: "VidFast",
@@ -247,6 +454,11 @@ export function getStreamSources(params: {
   }
 
   return [
+    {
+      id: "vidrift",
+      label: "VidRift",
+      url: getVidRiftMovieEmbedUrl(tmdbId),
+    },
     {
       id: "vidfast",
       label: "VidFast",
