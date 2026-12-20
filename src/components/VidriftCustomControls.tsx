@@ -311,6 +311,7 @@ export function VidriftCustomControls({
   // Only portal outside player when mobile AND not in native fullscreen (fullscreen elements mask document.body portals)
   const useMobileSheet = isMobileViewport && !isExpanded;
   const useSideDrawer = isExpanded && isCompactHeight;
+  const isMobileLayout = isMobileViewport || useSideDrawer;
   useBodyScrollLock(Boolean(openMenu && useMobileSheet));
 
   const statePaused = state?.paused ?? true;
@@ -1347,6 +1348,17 @@ export function VidriftCustomControls({
       xRatio < 0.36 ? "left" : xRatio > 0.64 ? "right" : "center";
 
     const now = Date.now();
+    // In all mobile views (vertical & horizontal fullscreen), a single tap on the center immediately plays/pauses.
+    if (isMobileLayout && zone === "center") {
+      if (singleTapTimerRef.current) {
+        clearTimeout(singleTapTimerRef.current);
+        singleTapTimerRef.current = null;
+      }
+      lastTapRef.current = null;
+      handleTogglePlay();
+      return;
+    }
+
     const prev = lastTapRef.current;
     const isDouble = prev && now - prev.time < 290 && prev.zone === zone;
 
@@ -1558,6 +1570,51 @@ export function VidriftCustomControls({
           </div>
         )}
 
+        {/* Mobile center skip pair: only ‹‹ 10 and 10 ›› flanking the center (zero duplicate Play/Pause icon) */}
+        {isMobileLayout && (
+          <div
+            className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center transition-opacity duration-250 ${
+              showControls ? "opacity-100" : "opacity-0"
+            }`}
+          >
+            <div
+              className={`flex items-center ${
+                useSideDrawer ? "gap-36" : "gap-24"
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => handleSkip(-10)}
+                aria-label="Back 10 seconds"
+                className={`flex cursor-pointer items-center justify-center px-2 py-2 text-white/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)] transition duration-150 hover:text-white active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                  showControls ? "pointer-events-auto" : "pointer-events-none"
+                }`}
+              >
+                <Skip10Icon
+                  direction="back"
+                  size={useSideDrawer ? "lg" : "md"}
+                  pulseKey={backPulseKey}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSkip(10)}
+                aria-label="Forward 10 seconds"
+                className={`flex cursor-pointer items-center justify-center px-2 py-2 text-white/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)] transition duration-150 hover:text-white active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                  showControls ? "pointer-events-auto" : "pointer-events-none"
+                }`}
+              >
+                <Skip10Icon
+                  direction="forward"
+                  size={useSideDrawer ? "lg" : "md"}
+                  pulseKey={fwdPulseKey}
+                />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Calm, cinema-grade bottom scrim & bare controls */}
         <div
           className={`relative z-10 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-3 pt-12 pb-2 transition-opacity duration-300 sm:px-5 sm:pb-3.5 ${
@@ -1629,44 +1686,48 @@ export function VidriftCustomControls({
             <div className="mt-0.5 flex items-center justify-between gap-2 sm:mt-1">
               {/* Left */}
               <div className="flex min-w-0 items-center gap-0 sm:gap-1">
-                <button
-                  type="button"
-                  onClick={handleTogglePlay}
-                  aria-label={isPaused ? "Play" : "Pause"}
-                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-white transition hover:bg-white/12 hover:text-[var(--accent)] active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:h-10 sm:w-10"
-                >
-                  {isPaused ? (
-                    <PlayIcon className="h-5 w-5 sm:h-[22px] sm:w-[22px]" />
-                  ) : (
-                    <PauseIcon className="h-5 w-5 sm:h-[22px] sm:w-[22px]" />
-                  )}
-                </button>
+                {!isMobileLayout && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleTogglePlay}
+                      aria-label={isPaused ? "Play" : "Pause"}
+                      className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-white transition hover:bg-white/12 hover:text-[var(--accent)] active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:h-10 sm:w-10"
+                    >
+                      {isPaused ? (
+                        <PlayIcon className="h-5 w-5 sm:h-[22px] sm:w-[22px]" />
+                      ) : (
+                        <PauseIcon className="h-5 w-5 sm:h-[22px] sm:w-[22px]" />
+                      )}
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleSkip(-10)}
-                  aria-label="Back 10 seconds"
-                  className="flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-full px-1.5 text-white/90 transition hover:bg-white/12 hover:text-white active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:h-10 sm:px-2"
-                >
-                  <Skip10Icon
-                    direction="back"
-                    size="sm"
-                    pulseKey={backPulseKey}
-                  />
-                </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSkip(-10)}
+                      aria-label="Back 10 seconds"
+                      className="flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-full px-1.5 text-white/90 transition hover:bg-white/12 hover:text-white active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:h-10 sm:px-2"
+                    >
+                      <Skip10Icon
+                        direction="back"
+                        size="sm"
+                        pulseKey={backPulseKey}
+                      />
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleSkip(10)}
-                  aria-label="Forward 10 seconds"
-                  className="flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-full px-1.5 text-white/90 transition hover:bg-white/12 hover:text-white active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:h-10 sm:px-2"
-                >
-                  <Skip10Icon
-                    direction="forward"
-                    size="sm"
-                    pulseKey={fwdPulseKey}
-                  />
-                </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSkip(10)}
+                      aria-label="Forward 10 seconds"
+                      className="flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-full px-1.5 text-white/90 transition hover:bg-white/12 hover:text-white active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:h-10 sm:px-2"
+                    >
+                      <Skip10Icon
+                        direction="forward"
+                        size="sm"
+                        pulseKey={fwdPulseKey}
+                      />
+                    </button>
+                  </>
+                )}
 
                 {/* Always-visible premium volume slider */}
                 <div
