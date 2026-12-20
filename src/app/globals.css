@@ -22,6 +22,7 @@
   --accent-soft: rgba(244, 63, 94, 0.16);
   --accent-text: #fda4af;
   --accent-glow: rgba(244, 63, 94, 0.38);
+  --focus-ring: #ffffff;
 }
 
 /* 2. Midnight Sapphire */
@@ -129,6 +130,7 @@
   --accent-soft: rgba(225, 29, 72, 0.1);
   --accent-text: #be123c;
   --accent-glow: rgba(225, 29, 72, 0.24);
+  --focus-ring: #0f172a;
 }
 
 /* 7. Glacier Blue (Light) */
@@ -150,6 +152,7 @@
   --accent-soft: rgba(37, 99, 235, 0.11);
   --accent-text: #1d4ed8;
   --accent-glow: rgba(37, 99, 235, 0.24);
+  --focus-ring: #0f172a;
 }
 
 /* 8. Botanical Mint (Light) */
@@ -171,6 +174,7 @@
   --accent-soft: rgba(5, 150, 105, 0.11);
   --accent-text: #047857;
   --accent-glow: rgba(5, 150, 105, 0.24);
+  --focus-ring: #06281e;
 }
 
 /* 9. Porcelain Violet (Light) */
@@ -192,6 +196,7 @@
   --accent-soft: rgba(124, 58, 237, 0.11);
   --accent-text: #6d28d9;
   --accent-glow: rgba(124, 58, 237, 0.24);
+  --focus-ring: #1e1633;
 }
 
 html {
@@ -254,10 +259,10 @@ html[data-modal-open="true"] .nf-bottom-nav {
   box-shadow: inset 0 1px 0 0 var(--glass-highlight), var(--card-shadow);
 }
 
-/* Skip layout/paint for offscreen horizontal shelves until scrolled near */
+/* Intentionally avoid content-visibility: auto here because it enables contain: paint,
+   which hard-clips negative-margin carousel focus rings and pop-out glows on the first/last cards. */
 .nf-shelf-perf {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 340px;
+  overflow: visible;
 }
 
 /* Subtle custom scrollbar */
@@ -471,4 +476,122 @@ html[data-modal-open="true"] .nf-bottom-nav {
 
 .nf-bolt-pulse {
   animation: nfBoltPulse 2.1s ease-in-out infinite;
+}
+
+/* Dual-layer theme-matched focus ring (crisp contrast separator + outer var(--accent) ring + soft theme glow).
+   Kept unlayered so Tailwind shadow-* utilities (Watch Now, Sign In, active nav/season pills) and .nf-glass
+   never swallow the focus ring. Wrapped in :where() so specificity stays (0,1,0) below .nf-card-focus/.nf-focus-group. */
+:where(a[href], button, [tabindex="0"]):where(:not([data-nextflix-custom-player] *)):focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--bg-app),
+    0 0 0 4px var(--focus-ring, #ffffff),
+    0 0 0 6.5px var(--accent),
+    0 0 20px -2px var(--accent-glow);
+}
+
+/* Compact dual-layer focus ring for VidRift custom player controls, sliders, and menus */
+[data-nextflix-custom-player] :where(a[href], button, [tabindex="0"]):where(:not([data-player-stage="true"]):not([role="slider"])):focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.92),
+    0 0 0 3.5px var(--accent),
+    0 0 14px -2px var(--accent-glow);
+}
+
+/* Sleek pill-rounded focus halo for seek timeline & volume sliders */
+[data-nextflix-custom-player] [role="slider"]:focus-visible {
+  outline: none;
+  border-radius: 9999px;
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.88),
+    0 0 0 3.5px var(--accent),
+    0 0 18px -2px var(--accent-glow);
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Distinct active state when user presses Enter on the Volume slider to adjust volume with Left/Right */
+[data-nextflix-custom-player] [data-volume-active="true"]:focus-visible {
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 4.5px var(--accent),
+    0 0 24px 0 var(--accent-glow);
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Premium inset TV focus frame on the outer video player stage (never clipped by overflow-hidden) */
+[data-player-stage="true"]:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.72),
+    inset 0 0 0 5px var(--accent),
+    inset 0 0 42px -6px var(--accent-glow);
+}
+
+@layer base {
+  :where(input, select, textarea):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 0px;
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+
+  :where(a[href], button, input, select, textarea, [tabindex="0"]):focus:not(:focus-visible) {
+    outline: none;
+  }
+}
+
+/* Shared premium TV/keyboard card focus pop-out (zero effect on mouse hover or touch) */
+.nf-card-focus:focus-visible,
+.group:focus-visible .nf-card-focus-child {
+  z-index: 30;
+  transform: translate3d(0, -10px, 0) scale(1.08);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.9),
+    0 0 0 5px var(--accent),
+    0 26px 52px -12px rgba(0, 0, 0, 0.9),
+    0 0 32px -4px var(--accent-glow);
+}
+
+[data-theme="light"] .nf-card-focus:focus-visible,
+[data-theme="light"] .group:focus-visible .nf-card-focus-child,
+[data-theme="sky-light"] .nf-card-focus:focus-visible,
+[data-theme="sky-light"] .group:focus-visible .nf-card-focus-child,
+[data-theme="sage-light"] .nf-card-focus:focus-visible,
+[data-theme="sage-light"] .group:focus-visible .nf-card-focus-child,
+[data-theme="lavender-light"] .nf-card-focus:focus-visible,
+[data-theme="lavender-light"] .group:focus-visible .nf-card-focus-child {
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 5px var(--accent),
+    0 22px 44px -12px rgba(15, 23, 42, 0.28),
+    0 0 28px -4px var(--accent-glow);
+}
+
+/* Strong dual-layer focus ring that beats Tailwind shadow-* utilities (e.g., Hero Watch Now & active slider card) */
+.nf-focus-ring:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--bg-app),
+    0 0 0 4px var(--focus-ring, #ffffff),
+    0 0 0 6.5px var(--accent),
+    0 0 22px -2px var(--accent-glow);
+}
+
+/* Suppress outer link focus ring when an inner child card draws .nf-card-focus-child (Top 10 & Continue Watching) */
+.nf-focus-group:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Prevent first & last card zoom from clipping against horizontal shelf edges */
+.nf-shelf-track > :first-child .nf-card-focus:focus-visible,
+.nf-shelf-track > .nf-card-focus:first-child:focus-visible,
+.nf-shelf-track > :first-child:focus-visible .nf-card-focus-child {
+  transform-origin: left center;
+}
+
+.nf-shelf-track > :last-child .nf-card-focus:focus-visible,
+.nf-shelf-track > .nf-card-focus:last-child:focus-visible,
+.nf-shelf-track > :last-child:focus-visible .nf-card-focus-child {
+  transform-origin: right center;
 }

@@ -7,6 +7,7 @@ import { Footer } from "@/components/Footer";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { NavigationProgress } from "@/components/NavigationProgress";
 import { SmoothScroll } from "@/components/SmoothScroll";
+import { SpatialNavigation } from "@/components/SpatialNavigation";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
@@ -58,6 +59,7 @@ export default function RootLayout({
               <NavigationProgress />
             </Suspense>
             <SmoothScroll />
+            <SpatialNavigation />
             <div className="flex flex-1 flex-col">{children}</div>
             <Footer />
             <Suspense fallback={null}>

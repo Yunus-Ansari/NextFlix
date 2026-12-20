@@ -146,7 +146,7 @@ export function PopularLanguagesRow({
         onMouseDown={onMouseDown}
         onClickCapture={onClickCapture}
         onDragStart={(e) => e.preventDefault()}
-        className="flex cursor-grab select-none gap-3.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing sm:gap-4"
+        className="nf-shelf-track -mx-4 -mt-7 -mb-3 flex cursor-grab select-none gap-3.5 overflow-x-auto pl-4 pr-0.5 pt-10 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing after:block after:w-px after:shrink-0 sm:-mx-6 sm:gap-4 sm:pl-6 sm:pr-2 lg:-mx-8 lg:pl-8 lg:pr-4"
       >
         {POPULAR_LANGUAGES.map((lang) => {
           const isActive = selectedLanguage === lang.code;
@@ -155,7 +155,7 @@ export function PopularLanguagesRow({
               key={lang.code}
               type="button"
               onClick={() => onSelectLanguage(isActive ? "" : lang.code)}
-              className={`nf-glass group relative flex h-[116px] w-[198px] shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-4 text-left transition duration-300 hover:-translate-y-1 sm:h-[128px] sm:w-[224px] sm:p-5 ${
+              className={`nf-glass nf-card-focus group relative flex h-[116px] w-[198px] shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-4 text-left transition duration-200 ease-out hover:-translate-y-1 focus-visible:outline-none sm:h-[128px] sm:w-[224px] sm:p-5 ${
                 isActive
                   ? "border-[var(--accent)] ring-1 ring-[var(--accent)] shadow-[0_14px_28px_-10px_var(--accent-glow)]"
                   : "hover:border-[var(--accent)]/60"
@@ -169,11 +169,11 @@ export function PopularLanguagesRow({
                 <span className="rounded-full bg-[var(--bg-app)]/55 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)] backdrop-blur-md">
                   {lang.code}
                 </span>
-                <ArrowUpRight className="h-4 w-4 text-[var(--text-muted)] opacity-0 transition group-hover:text-[var(--accent)] group-hover:opacity-100" />
+                <ArrowUpRight className="h-4 w-4 text-[var(--text-muted)] opacity-0 transition group-hover:text-[var(--accent)] group-hover:opacity-100 group-focus-visible:text-[var(--accent)] group-focus-visible:opacity-100" />
               </div>
 
               <div className="relative z-10">
-                <p className="truncate text-xl font-extrabold tracking-tight text-[var(--text-primary)] transition group-hover:text-[var(--accent)] sm:text-2xl">
+                <p className="truncate text-xl font-extrabold tracking-tight text-[var(--text-primary)] transition group-hover:text-[var(--accent)] group-focus-visible:text-[var(--accent)] sm:text-2xl">
                   {lang.nativeLabel}
                 </p>
                 <p className="mt-0.5 truncate text-xs font-medium text-[var(--text-muted)]">
@@ -247,7 +247,7 @@ export function PopularGenresRow({
         onMouseDown={onMouseDown}
         onClickCapture={onClickCapture}
         onDragStart={(e) => e.preventDefault()}
-        className="flex cursor-grab select-none gap-3.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing sm:gap-4"
+        className="nf-shelf-track -mx-4 -mt-7 -mb-3 flex cursor-grab select-none gap-3.5 overflow-x-auto pl-4 pr-0.5 pt-10 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing after:block after:w-px after:shrink-0 sm:-mx-6 sm:gap-4 sm:pl-6 sm:pr-2 lg:-mx-8 lg:pl-8 lg:pr-4"
       >
         {genres.map((g, idx) => {
           const idStr = String(g.id);
@@ -259,7 +259,7 @@ export function PopularGenresRow({
               key={g.id}
               type="button"
               onClick={() => onSelectGenre(isActive ? "" : idStr)}
-              className={`nf-glass group relative flex h-[116px] w-[198px] shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-4 text-left transition duration-300 hover:-translate-y-1 sm:h-[128px] sm:w-[224px] sm:p-5 ${
+              className={`nf-glass nf-card-focus group relative flex h-[116px] w-[198px] shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-4 text-left transition duration-200 ease-out hover:-translate-y-1 focus-visible:outline-none sm:h-[128px] sm:w-[224px] sm:p-5 ${
                 isActive
                   ? "border-[var(--accent)] ring-1 ring-[var(--accent)] shadow-[0_14px_28px_-10px_var(--accent-glow)]"
                   : "hover:border-[var(--accent)]/60"
@@ -272,9 +272,9 @@ export function PopularGenresRow({
                 <span className="rounded-full bg-[var(--bg-app)]/55 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)] backdrop-blur-md">
                   Genre
                 </span>
-                <ArrowUpRight className="h-4 w-4 text-[var(--text-muted)] opacity-0 transition group-hover:text-[var(--accent)] group-hover:opacity-100" />
+                <ArrowUpRight className="h-4 w-4 text-[var(--text-muted)] opacity-0 transition group-hover:text-[var(--accent)] group-hover:opacity-100 group-focus-visible:text-[var(--accent)] group-focus-visible:opacity-100" />
               </div>
-              <span className="relative z-10 line-clamp-1 text-lg font-extrabold tracking-tight text-[var(--text-primary)] transition group-hover:text-[var(--accent)] sm:text-xl">
+              <span className="relative z-10 line-clamp-1 text-lg font-extrabold tracking-tight text-[var(--text-primary)] transition group-hover:text-[var(--accent)] group-focus-visible:text-[var(--accent)] sm:text-xl">
                 {g.name}
               </span>
             </button>
@@ -340,7 +340,7 @@ export function PopularPlatformsRow({
         onMouseDown={onMouseDown}
         onClickCapture={onClickCapture}
         onDragStart={(e) => e.preventDefault()}
-        className="flex cursor-grab select-none gap-3.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing sm:gap-4"
+        className="nf-shelf-track -mx-4 -mt-7 -mb-3 flex cursor-grab select-none gap-3.5 overflow-x-auto pl-4 pr-0.5 pt-10 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing after:block after:w-px after:shrink-0 sm:-mx-6 sm:gap-4 sm:pl-6 sm:pr-2 lg:-mx-8 lg:pl-8 lg:pr-4"
       >
         {STREAMING_PLATFORMS.map((platform) => {
           const isActive = selectedPlatform === platform.id;
@@ -349,7 +349,7 @@ export function PopularPlatformsRow({
               key={platform.id}
               type="button"
               onClick={() => onSelectPlatform(isActive ? "" : platform.id)}
-              className={`nf-glass group relative flex h-[116px] w-[198px] shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-4 text-left transition duration-300 hover:-translate-y-1 sm:h-[128px] sm:w-[224px] sm:p-5 ${
+              className={`nf-glass nf-card-focus group relative flex h-[116px] w-[198px] shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-4 text-left transition duration-200 ease-out hover:-translate-y-1 focus-visible:outline-none sm:h-[128px] sm:w-[224px] sm:p-5 ${
                 isActive
                   ? "border-[var(--accent)] ring-1 ring-[var(--accent)] shadow-[0_14px_28px_-10px_var(--accent-glow)]"
                   : "hover:border-[var(--accent)]/60"
@@ -363,11 +363,11 @@ export function PopularPlatformsRow({
                 <span className="rounded-full bg-[var(--bg-app)]/55 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)] backdrop-blur-md">
                   Studio
                 </span>
-                <ArrowUpRight className="h-4 w-4 text-[var(--text-muted)] opacity-0 transition group-hover:text-[var(--accent)] group-hover:opacity-100" />
+                <ArrowUpRight className="h-4 w-4 text-[var(--text-muted)] opacity-0 transition group-hover:text-[var(--accent)] group-hover:opacity-100 group-focus-visible:text-[var(--accent)] group-focus-visible:opacity-100" />
               </div>
 
               <div className="relative z-10">
-                <p className="truncate text-xl font-extrabold tracking-tight text-[var(--text-primary)] transition group-hover:text-[var(--accent)] sm:text-2xl">
+                <p className="truncate text-xl font-extrabold tracking-tight text-[var(--text-primary)] transition group-hover:text-[var(--accent)] group-focus-visible:text-[var(--accent)] sm:text-2xl">
                   {platform.label}
                 </p>
                 <p className="mt-0.5 truncate text-xs font-medium text-[var(--text-muted)]">

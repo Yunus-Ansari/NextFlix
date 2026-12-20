@@ -121,13 +121,18 @@ export function Navbar({
         setThemeMenuOpen(false);
       }
     }
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") setThemeMenuOpen(false);
+    }
     document.addEventListener("mousedown", handleOutsideClick);
     document.addEventListener("touchstart", handleOutsideClick, {
       passive: true,
     });
+    window.addEventListener("keydown", handleEsc);
     return () => {
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("touchstart", handleOutsideClick);
+      window.removeEventListener("keydown", handleEsc);
     };
   }, [themeMenuOpen]);
 
@@ -154,17 +159,17 @@ export function Navbar({
           <Link
             href="/"
             onClick={() => onTypeSelect?.("all")}
-            className="shrink-0 transition hover:opacity-90"
+            className="nf-focus-ring -mx-2 -my-1 shrink-0 rounded-xl px-2 py-1 transition hover:opacity-90"
           >
             <NextFlixLogo />
           </Link>
 
           {/* Desktop Navigation Pills */}
-          <nav className="hidden items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 md:flex">
+          <nav className="hidden items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 md:flex">
             <button
               type="button"
               onClick={() => handleTypeNav("all")}
-              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
+              className={`flex h-9 cursor-pointer items-center justify-center rounded-full px-4 text-sm font-semibold transition ${
                 isHomeRoute && (activeType === "all" || !activeType)
                   ? "bg-[var(--accent)] text-white shadow-sm"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -175,36 +180,36 @@ export function Navbar({
             <button
               type="button"
               onClick={() => handleTypeNav("movie")}
-              className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
+              className={`flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
                 activeType === "movie"
                   ? "bg-[var(--accent)] text-white shadow-sm"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               }`}
             >
-              <Film className="h-3.5 w-3.5" />
+              <Film className="h-3.5 w-3.5 shrink-0" />
               Movies
             </button>
             <button
               type="button"
               onClick={() => handleTypeNav("tv")}
-              className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
+              className={`flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
                 activeType === "tv"
                   ? "bg-[var(--accent)] text-white shadow-sm"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               }`}
             >
-              <Tv className="h-3.5 w-3.5" />
+              <Tv className="h-3.5 w-3.5 shrink-0" />
               Series
             </button>
             <Link
               href="/history"
-              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
+              className={`flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
                 pathname === "/history"
                   ? "bg-[var(--accent)] text-white shadow-sm"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               }`}
             >
-              <History className="h-3.5 w-3.5" />
+              <History className="h-3.5 w-3.5 shrink-0" />
               History
             </Link>
           </nav>
@@ -225,7 +230,11 @@ export function Navbar({
               </button>
 
               {themeMenuOpen && (
-                <div className="absolute right-0 mt-2 w-72 overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] p-3.5 shadow-2xl">
+                <div
+                  role="dialog"
+                  aria-label="Choose theme"
+                  className="absolute right-0 mt-2 w-72 overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] p-3.5 shadow-2xl"
+                >
                   <ThemePicker onSelect={() => setThemeMenuOpen(false)} />
                 </div>
               )}

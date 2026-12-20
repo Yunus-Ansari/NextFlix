@@ -101,7 +101,7 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
         onMouseDown={onMouseDown}
         onClickCapture={onClickCapture}
         onDragStart={(e) => e.preventDefault()}
-        className="flex cursor-grab select-none gap-3.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing sm:gap-4"
+        className="nf-shelf-track -mx-4 -mt-7 -mb-3 flex cursor-grab select-none gap-3.5 overflow-x-auto pl-4 pr-0.5 pt-10 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing after:block after:w-px after:shrink-0 sm:-mx-6 sm:gap-4 sm:pl-6 sm:pr-2 lg:-mx-8 lg:pl-8 lg:pr-4"
       >
         {activeItems.map((item) => {
           const isTv = item.mediaType === "tv";
@@ -156,9 +156,9 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
               key={`cw-${item.mediaType}-${item.tmdbId}`}
               href={href}
               draggable={false}
-              className="group flex w-[228px] shrink-0 flex-col sm:w-[272px]"
+              className="nf-focus-group group relative flex w-[228px] shrink-0 flex-col focus-visible:z-20 focus-visible:outline-none sm:w-[272px]"
             >
-              <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-zinc-900 shadow-lg transition duration-300 group-hover:-translate-y-1 group-hover:border-[var(--accent)]/60 group-hover:shadow-[0_16px_32px_-12px_var(--accent-glow)]">
+              <div className="nf-card-focus-child relative aspect-video w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-zinc-900 shadow-lg transition duration-200 ease-out group-hover:-translate-y-1 group-hover:border-[var(--accent)]/60 group-hover:shadow-[0_16px_32px_-12px_var(--accent-glow)]">
                 {imageUrl ? (
                   <Image
                     src={imageUrl}

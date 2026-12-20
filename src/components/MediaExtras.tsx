@@ -34,9 +34,13 @@ export function MediaExtras({
 
   return (
     <div className="space-y-10">
-      {/* Top Cast (Details Page only) */}
+      {/* Top Cast (Details Page only — single section focus stop for TV/D-pad navigation) */}
       {topCast.length > 0 && (
-        <section>
+        <section
+          tabIndex={0}
+          aria-label="Top Cast"
+          className="nf-focus-ring -m-3 rounded-2xl p-3 transition"
+        >
           <h2 className="mb-4 text-xl font-bold text-[var(--text-primary)]">
             Top Cast
           </h2>

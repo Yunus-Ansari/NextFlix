@@ -259,6 +259,8 @@ export function VidriftCustomControls({
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [isCompactHeight, setIsCompactHeight] = useState(false);
   const [controlsForceHidden, setControlsForceHidden] = useState(false);
+  const [hasKeyboardFocus, setHasKeyboardFocus] = useState(false);
+  const [volumeAdjusting, setVolumeAdjusting] = useState(false);
   const [isDraggingVol, setIsDraggingVol] = useState(false);
   const [volHover, setVolHover] = useState(false);
   const [localVolume, setLocalVolume] = useState<number | null>(null);
@@ -402,6 +404,7 @@ export function VidriftCustomControls({
   const showControls =
     !castHintHide &&
     (Boolean(openMenu) ||
+      hasKeyboardFocus ||
       isScrubbing ||
       (!controlsForceHidden &&
         (isLocalActive || uiVisibleFromPlayer || isPaused || !hasInteracted)));
@@ -504,17 +507,105 @@ export function VidriftCustomControls({
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       const key = e.key.toLowerCase();
-      if (key === " " || key === "k") {
-        if (target?.tagName === "BUTTON" || target?.tagName === "A") return;
+      const onPlayerStage = Boolean(target?.hasAttribute("data-player-stage"));
+      const onSeekSlider = target?.getAttribute("aria-label") === "Seek timeline";
+      const onVolumeSlider = target?.getAttribute("aria-label") === "Volume";
+      const inPlayerControl = Boolean(
+        target?.closest('[data-nextflix-custom-player="true"]')
+      );
+      const inDialog = Boolean(
+        target?.closest('[role="dialog"], [role="menu"], [role="listbox"]')
+      );
+
+      if (e.key === "Enter" && onPlayerStage) {
+        // Enter on outer Player Frame enters player mode directly on the Seek bar (without pausing)
         e.preventDefault();
-        send({ type: isPaused ? "vidrift:play" : "vidrift:pause" });
+        setHasKeyboardFocus(true);
         bumpLocalVisibility();
-      } else if (e.key === "ArrowRight" || key === "l") {
+        requestAnimationFrame(() => {
+          progressBarRef.current?.focus({ preventScroll: true });
+        });
+        return;
+      }
+
+      if (e.key === "Enter" && onVolumeSlider && !openMenu && !inDialog) {
+        // Enter toggles active volume adjustment mode (Left/Right adjust volume while active)
+        e.preventDefault();
+        setVolumeAdjusting((prev) => !prev);
+        bumpLocalVisibility();
+        return;
+      }
+
+      if (e.key === "Escape" && inPlayerControl && !onPlayerStage && !openMenu && !inDialog && !isExpanded) {
+        if (volumeAdjusting && onVolumeSlider) {
+          e.preventDefault();
+          setVolumeAdjusting(false);
+          return;
+        }
+        const stageEl = controlsRef.current?.querySelector<HTMLElement>(
+          '[data-player-stage="true"]'
+        );
+        if (stageEl) {
+          e.preventDefault();
+          setHasKeyboardFocus(false);
+          setVolumeAdjusting(false);
+          stageEl.focus({ preventScroll: true });
+          return;
+        }
+      }
+
+      if (key === " " || key === "k") {
+        if (
+          !onPlayerStage &&
+          (target?.tagName === "BUTTON" || target?.tagName === "A")
+        ) {
+          return;
+        }
+        e.preventDefault();
+        const nextPaused = !isPaused;
+        setLocalPaused(nextPaused);
+        if (pauseClearTimerRef.current) clearTimeout(pauseClearTimerRef.current);
+        pauseClearTimerRef.current = setTimeout(() => setLocalPaused(null), 1000);
+        send({ type: nextPaused ? "vidrift:pause" : "vidrift:play" });
+        bumpLocalVisibility();
+      } else if (key === "l") {
         e.preventDefault();
         handleSkip(10);
-      } else if (e.key === "ArrowLeft" || key === "j") {
+      } else if (key === "j") {
         e.preventDefault();
         handleSkip(-10);
+      } else if (
+        (e.key === "ArrowRight" || e.key === "ArrowLeft") &&
+        !openMenu &&
+        !inDialog
+      ) {
+        // Scope ArrowLeft/ArrowRight strictly to the Seek timeline, Volume slider,
+        // or fullscreen idle background. Never accidentally seek from the outer Player Frame.
+        if (onVolumeSlider && volumeAdjusting) {
+          e.preventDefault();
+          const curVol = muted ? 0 : Math.min(1, Math.max(0, volume));
+          const delta = e.key === "ArrowRight" ? 0.05 : -0.05;
+          const nextVol = Math.min(
+            1,
+            Math.max(0, Math.round((curVol + delta) * 100) / 100)
+          );
+          if (nextVol > 0) lastVolumeRef.current = nextVol;
+          setLocalVolume(nextVol);
+          setLocalMuted(nextVol === 0);
+          if (volClearTimerRef.current) clearTimeout(volClearTimerRef.current);
+          volClearTimerRef.current = setTimeout(() => {
+            setLocalMuted(null);
+            setLocalVolume(null);
+          }, 600);
+          send({ type: "vidrift:set", volume: nextVol, muted: nextVol === 0 });
+          bumpLocalVisibility();
+        } else if (
+          onSeekSlider ||
+          (isExpanded && !inPlayerControl && (!target || target === document.body))
+        ) {
+          e.preventDefault();
+          handleSkip(e.key === "ArrowRight" ? 10 : -10);
+        }
       } else if (key === "m") {
         e.preventDefault();
         send({ type: "vidrift:set", muted: !muted });
@@ -528,7 +619,18 @@ export function VidriftCustomControls({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [bumpLocalVisibility, handleSkip, isPaused, muted, onToggleFullscreen, send]);
+  }, [
+    bumpLocalVisibility,
+    handleSkip,
+    isExpanded,
+    isPaused,
+    muted,
+    onToggleFullscreen,
+    openMenu,
+    send,
+    volume,
+    volumeAdjusting,
+  ]);
 
   const computeRatioFromClientX = useCallback((clientX: number): number => {
     const el = progressBarRef.current;
@@ -1398,12 +1500,37 @@ export function VidriftCustomControls({
     <>
       <div
         ref={controlsRef}
+        data-nextflix-custom-player="true"
+        onFocusCapture={(e) => {
+          if (!(e.target instanceof HTMLElement)) return;
+          if (e.target.hasAttribute("data-player-stage")) {
+            setHasKeyboardFocus(false);
+          } else if (e.target.matches(":focus-visible")) {
+            setHasKeyboardFocus(true);
+            bumpLocalVisibility();
+          }
+        }}
+        onBlurCapture={(e) => {
+          if (
+            e.target instanceof HTMLElement &&
+            e.target.getAttribute("aria-label") === "Volume"
+          ) {
+            setVolumeAdjusting(false);
+          }
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setHasKeyboardFocus(false);
+            setVolumeAdjusting(false);
+          }
+        }}
         className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between select-none"
       >
-        {/* Gesture capture layer (intercepts double-tap/double-click directly over video so our custom animation plays instead of VidRift's native popup) */}
+        {/* Gesture capture layer + TV/keyboard focus stop (Enter/Space toggles Play/Pause, Left/Right seeks ±10s, Down opens control bar) */}
         {gestureActive && (
           <div
-            aria-hidden="true"
+            data-player-stage="true"
+            role="button"
+            tabIndex={0}
+            aria-label="Video player. Press Enter to control playback, or Down to scroll the page."
             onPointerDown={handleGesturePointerDown}
             onPointerUp={handleGesturePointerUp}
             onPointerCancel={endHoldSpeed}
@@ -1617,7 +1744,7 @@ export function VidriftCustomControls({
 
         {/* Calm, cinema-grade bottom scrim & bare controls */}
         <div
-          className={`relative z-10 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-3 pt-12 pb-2 transition-opacity duration-300 sm:px-5 sm:pb-3.5 ${
+          className={`relative z-10 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-3 pt-12 pb-2.5 transition-opacity duration-300 sm:px-5 sm:pb-3.5 ${
             showControls ? "opacity-100" : "opacity-0"
           }`}
         >
@@ -1666,7 +1793,7 @@ export function VidriftCustomControls({
                   {formatTime(hoverRatio * effectiveDuration)}
                 </div>
               )}
-              <div className="relative h-[3px] w-full rounded-full bg-white/25 transition-all duration-150 group-hover:h-[5px]">
+              <div className="relative h-[3px] w-full rounded-full bg-white/25 transition-all duration-150 group-hover:h-[5px] group-focus-visible:h-[5px]">
                 <div
                   style={{ width: `${progressRatio * 100}%` }}
                   className="absolute inset-y-0 left-0 rounded-full bg-[var(--accent)]"
@@ -1676,7 +1803,7 @@ export function VidriftCustomControls({
                   className={`absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_3px_var(--accent-glow)] transition-transform duration-150 ${
                     isScrubbing
                       ? "scale-125"
-                      : "scale-0 group-hover:scale-100"
+                      : "scale-0 group-hover:scale-100 group-focus-visible:scale-125"
                   }`}
                 />
               </div>
@@ -1752,19 +1879,27 @@ export function VidriftCustomControls({
 
                   <div
                     ref={volumeBarRef}
+                    data-volume-active={volumeAdjusting ? "true" : undefined}
                     onPointerDown={handleVolPointerDown}
                     onPointerMove={handleVolPointerMove}
                     onPointerUp={handleVolPointerUp}
                     onPointerCancel={handleVolPointerUp}
+                    onKeyDown={(e) => {
+                      if (e.key === "Backspace" && volumeAdjusting) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setVolumeAdjusting(false);
+                      }
+                    }}
                     role="slider"
                     aria-label="Volume"
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={Math.round(effectiveVolume * 100)}
                     tabIndex={0}
-                    className="relative flex h-6 w-11 cursor-pointer touch-none items-center sm:w-20"
+                    className="group/volslider relative flex h-6 w-11 cursor-pointer touch-none items-center rounded-full sm:w-20"
                   >
-                    {(isDraggingVol || volHover) && (
+                    {(isDraggingVol || volHover || volumeAdjusting) && (
                       <div
                         style={{ left: `${effectiveVolume * 100}%` }}
                         className="pointer-events-none absolute -top-6 -translate-x-1/2 rounded-md bg-black/90 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white shadow tabular-nums"
@@ -1772,23 +1907,23 @@ export function VidriftCustomControls({
                         {Math.round(effectiveVolume * 100)}%
                       </div>
                     )}
-                    <div className="relative h-[3px] w-full rounded-full bg-white/25 transition-all duration-150 group-hover/vol:h-[4px]">
+                    <div className="relative h-[3px] w-full rounded-full bg-white/25 transition-all duration-150 group-hover/vol:h-[4px] group-focus-visible/volslider:h-[4px]">
                       <div
                         style={{ width: `${effectiveVolume * 100}%` }}
                         className={`absolute inset-y-0 left-0 rounded-full will-change-[width] ${
-                          isDraggingVol || volHover
+                          isDraggingVol || volHover || volumeAdjusting
                             ? "bg-[var(--accent)]"
-                            : "bg-white transition-colors duration-150"
+                            : "bg-white transition-colors duration-150 group-focus-visible/volslider:bg-[var(--accent)]"
                         }`}
                       />
                       <div
                         style={{ left: `${effectiveVolume * 100}%` }}
                         className={`absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.75)] will-change-[left,transform] ${
-                          isDraggingVol
+                          isDraggingVol || volumeAdjusting
                             ? "scale-125 ring-2 ring-[var(--accent)]/60"
                             : volHover
                               ? "scale-105 transition-transform duration-150"
-                              : "scale-90 transition-transform duration-150"
+                              : "scale-90 transition-transform duration-150 group-focus-visible/volslider:scale-125"
                         }`}
                       />
                     </div>

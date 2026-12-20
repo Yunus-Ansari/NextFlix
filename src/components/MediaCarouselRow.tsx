@@ -132,7 +132,9 @@ export function MediaCarouselRow({
         onMouseDown={onMouseDown}
         onClickCapture={onClickCapture}
         onDragStart={(e) => e.preventDefault()}
-        className="flex cursor-grab select-none gap-3.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing sm:gap-4"
+        className={`nf-shelf-track -mx-4 -mt-7 -mb-3 flex cursor-grab select-none gap-3.5 overflow-x-auto pl-4 pr-0.5 pt-10 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing after:block after:w-px after:shrink-0 sm:-mx-6 sm:gap-4 sm:pl-6 sm:pr-2 ${
+          highlighted ? "" : "lg:-mx-8 lg:pl-8 lg:pr-4"
+        }`}
       >
         {items.map((item) => (
           <div

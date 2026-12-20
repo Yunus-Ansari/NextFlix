@@ -125,7 +125,7 @@ export function TopTenRow({
         onMouseDown={onMouseDown}
         onClickCapture={onClickCapture}
         onDragStart={(e) => e.preventDefault()}
-        className="flex cursor-grab select-none gap-4 overflow-x-auto pb-3 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing sm:gap-5"
+        className="nf-shelf-track -mx-4 -mt-7 -mb-3 flex cursor-grab select-none gap-4 overflow-x-auto pl-4 pr-0 pt-10 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing after:block after:w-px after:shrink-0 sm:-mx-6 sm:gap-5 sm:pl-6 sm:pr-1 lg:-mx-8 lg:pl-8 lg:pr-3"
       >
         {items.slice(0, 10).map((item, idx) => {
           const rank = idx + 1;
@@ -141,7 +141,7 @@ export function TopTenRow({
               key={`top10-${effectiveTab}-${item.id}`}
               href={href}
               draggable={false}
-              className={`group flex shrink-0 flex-col ${
+              className={`nf-focus-group group relative flex shrink-0 flex-col focus-visible:z-20 focus-visible:outline-none ${
                 isTen
                   ? "w-[192px] sm:w-[232px]"
                   : "w-[168px] sm:w-[200px]"
@@ -160,7 +160,7 @@ export function TopTenRow({
                     color: "var(--bg-app)",
                     WebkitTextStroke: "2px var(--text-muted)",
                   }}
-                  className={`pointer-events-none absolute bottom-1 left-0 z-0 select-none font-black leading-[0.82] opacity-50 transition duration-300 group-hover:opacity-85 ${
+                  className={`pointer-events-none absolute bottom-1 left-0 z-0 select-none font-black leading-[0.82] opacity-50 transition duration-300 group-hover:opacity-85 group-focus-visible:opacity-90 ${
                     isTen
                       ? "text-[66px] tracking-[-0.12em] sm:text-[86px]"
                       : "text-[88px] tracking-tight sm:text-[112px]"
@@ -170,7 +170,7 @@ export function TopTenRow({
                 </span>
 
                 {/* Poster Card in FRONT of the number (z-10) */}
-                <div className="relative z-10 aspect-[2/3] w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-zinc-800 shadow-lg transition duration-300 group-hover:-translate-y-1 group-hover:border-[var(--accent)]/60 group-hover:shadow-[0_16px_32px_-12px_var(--accent-glow)]">
+                <div className="nf-card-focus-child relative z-10 aspect-[2/3] w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-zinc-800 shadow-lg transition duration-200 ease-out group-hover:-translate-y-1 group-hover:border-[var(--accent)]/60 group-hover:shadow-[0_16px_32px_-12px_var(--accent-glow)]">
                   {posterUrl ? (
                     <Image
                       src={posterUrl}

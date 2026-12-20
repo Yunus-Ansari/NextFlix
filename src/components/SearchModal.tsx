@@ -199,6 +199,15 @@ export function SearchModal({
     }
   }
 
+  useEffect(() => {
+    if (!isOpen) return;
+    function handleWindowEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", handleWindowEsc);
+    return () => window.removeEventListener("keydown", handleWindowEsc);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (

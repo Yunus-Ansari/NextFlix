@@ -345,7 +345,7 @@ export function HeroCarousel({
   const desktopWatchHref = `${desktopHref}/watch`;
 
   return (
-    <section className="mb-6 sm:mb-8">
+    <section data-spatial-hero="true" className="mb-6 sm:mb-8">
       {/* ================= MOBILE: Hotstar-Style Stacked Swipeable Card Deck ================= */}
       <div className="sm:hidden">
         <div
@@ -530,7 +530,7 @@ export function HeroCarousel({
         ref={desktopHeroRef}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
-        className="relative hidden min-h-[500px] overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-zinc-900 shadow-2xl sm:block md:h-[70vh] md:max-h-[640px]"
+        className="relative hidden h-[480px] overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-zinc-900 shadow-2xl sm:flex sm:flex-col md:h-[70vh] md:max-h-[640px] md:min-h-[480px]"
       >
         {desktopBackdrop && (
           <Image
@@ -584,7 +584,7 @@ export function HeroCarousel({
                   );
                 }, 2200);
               }}
-              className="absolute left-1/2 top-[42%] aspect-video w-[116%] min-w-[920px] -translate-x-1/2 -translate-y-[42%] border-0"
+              className="absolute left-1/2 top-1/2 aspect-video min-h-[118%] min-w-[118%] -translate-x-1/2 -translate-y-1/2 border-0"
               allow="autoplay; encrypted-media"
               tabIndex={-1}
             />
@@ -610,7 +610,7 @@ export function HeroCarousel({
             onClick={handleToggleMute}
             aria-label={trailerMuted ? "Unmute trailer" : "Mute trailer"}
             title={trailerMuted ? "Unmute trailer" : "Mute trailer"}
-            className="absolute right-5 top-5 z-20 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/60 text-white backdrop-blur-md transition hover:scale-105 hover:border-white/60 hover:bg-black/80"
+            className="nf-focus-ring absolute right-5 top-5 z-20 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/60 text-white backdrop-blur-md transition hover:scale-105 hover:border-white/60 hover:bg-black/80"
           >
             {trailerMuted ? (
               <VolumeX className="h-4 w-4" />
@@ -627,12 +627,18 @@ export function HeroCarousel({
           </div>
         )}
 
-        <div className="relative z-10 flex h-full flex-col justify-end p-8 lg:p-10">
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <div className="relative z-10 mt-auto w-full p-6 sm:p-8 lg:p-10">
+          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end lg:gap-6">
             {/* Left Spotlight Info (shrinks & hides description after 3s of trailer playback) */}
             <div
               onMouseEnter={() => setInfoHovered(true)}
               onMouseLeave={() => setInfoHovered(false)}
+              onFocusCapture={() => setInfoHovered(true)}
+              onBlurCapture={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setInfoHovered(false);
+                }
+              }}
               className="max-w-xl"
             >
               <div
@@ -692,7 +698,7 @@ export function HeroCarousel({
                 {!desktopUnreleased && (
                   <Link
                     href={desktopWatchHref}
-                    className="flex min-h-[46px] items-center gap-2 rounded-2xl bg-[var(--accent)] px-6 py-3 text-sm font-bold text-white shadow-[0_10px_28px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)]"
+                    className="nf-focus-ring flex min-h-[46px] items-center gap-2 rounded-2xl bg-[var(--accent)] px-6 py-3 text-sm font-bold text-white shadow-[0_10px_28px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)]"
                   >
                     <Play className="h-4 w-4 fill-white" />
                     Watch Now
@@ -713,7 +719,7 @@ export function HeroCarousel({
                 />
                 <Link
                   href={desktopHref}
-                  className={`flex min-h-[46px] items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold text-white transition ${
+                  className={`nf-focus-ring flex min-h-[46px] items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold text-white transition ${
                     desktopUnreleased
                       ? "bg-[var(--accent)] font-bold shadow-[0_10px_28px_-6px_var(--accent-glow)] hover:bg-[var(--accent-hover)]"
                       : "border border-white/25 bg-white/10 backdrop-blur-md hover:bg-white/20"
@@ -727,7 +733,7 @@ export function HeroCarousel({
 
             {/* Bottom-Right Miniature Thumbnail Switcher (Hotstar Desktop style) */}
             {count > 1 && (
-              <div className="flex items-center gap-2 self-end">
+              <div className="-mx-3.5 -my-3 flex max-w-[calc(100%+1.75rem)] items-center gap-2.5 overflow-x-auto px-3.5 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:shrink-0 lg:self-end">
                 {slides.map((slide, idx) => {
                   const thumb = getTmdbImageUrl(slide.backdrop_path, "w300");
                   const slideInfo = getMediaDisplayInfo(slide);
@@ -741,7 +747,7 @@ export function HeroCarousel({
                         setDesktopIndex(idx);
                       }}
                       aria-label={`Select ${slideInfo.title}`}
-                      className={`relative h-11 w-18 shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 transition ${
+                      className={`nf-focus-ring relative h-10 w-16 shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 transition focus-visible:z-20 focus-visible:scale-110 focus-visible:border-white focus-visible:opacity-100 sm:h-11 sm:w-18 ${
                         active
                           ? "scale-105 border-white shadow-lg"
                           : "border-white/25 opacity-65 hover:border-white/70 hover:opacity-100"
@@ -767,7 +773,7 @@ export function HeroCarousel({
                     setDesktopIndex((prev) => (prev + 1) % count);
                   }}
                   aria-label="Next featured title"
-                  className="flex h-11 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/20 bg-black/50 text-white backdrop-blur-md transition hover:border-white/60 hover:bg-black/75"
+                  className="nf-focus-ring relative flex h-10 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/20 bg-black/50 text-white backdrop-blur-md transition hover:border-white/60 hover:bg-black/75 focus-visible:z-20 focus-visible:scale-110 focus-visible:border-white focus-visible:bg-black/80 sm:h-11"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>

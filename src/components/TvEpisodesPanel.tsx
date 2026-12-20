@@ -281,7 +281,7 @@ export function TvEpisodesPanel({
             onMouseDown={handleDesktopMouseDown}
             onClickCapture={handleDesktopClickCapture}
             onDragStart={(e) => e.preventDefault()}
-            className="flex flex-1 cursor-grab select-none items-center gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing"
+            className="-my-2 flex flex-1 cursor-grab select-none items-center gap-2 overflow-x-auto px-3 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden active:cursor-grabbing"
           >
             {orderedSeasons.map((season) => {
               const isActive = season.season_number === browsingSeason;
@@ -291,7 +291,7 @@ export function TvEpisodesPanel({
                   ref={isActive ? activeDesktopPillRef : undefined}
                   type="button"
                   onClick={() => handleSeasonBrowse(season.season_number)}
-                  className={`flex min-h-[38px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+                  className={`nf-focus-ring flex min-h-[38px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold transition focus-visible:relative focus-visible:z-10 ${
                     isActive
                       ? "bg-[var(--accent)] text-white shadow-md shadow-[var(--accent-glow)]"
                       : "border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)]/60 hover:text-[var(--text-primary)]"

@@ -1344,7 +1344,7 @@ export function VidfastPlayer({
               href={backHref}
               title={backLabel || "Back"}
               aria-label={backLabel || "Back"}
-              className="group inline-flex h-10 shrink-0 items-center gap-2 pr-2 text-sm font-bold text-[var(--text-primary)] transition hover:text-[var(--accent)] active:opacity-75 sm:text-base"
+              className="group -ml-2 inline-flex h-10 shrink-0 items-center gap-2 rounded-xl px-2 text-sm font-bold text-[var(--text-primary)] transition hover:text-[var(--accent)] active:opacity-75 sm:text-base"
             >
               <ArrowLeft className="h-5 w-5 shrink-0 transition-transform group-hover:-translate-x-0.5" />
               <span>Back</span>
@@ -1663,7 +1663,7 @@ export function VidfastPlayer({
                 <div
                   role="menu"
                   aria-label="Player actions"
-                  className="absolute right-0 top-full z-40 mt-2 w-52 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)]/96 p-1.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
+                  className="absolute right-0 top-full z-40 mt-2 w-52 space-y-1 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)]/96 p-2.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
                 >
                   {isVidRiftActive && (
                     <button
