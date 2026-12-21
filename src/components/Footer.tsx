@@ -111,7 +111,14 @@ export function Footer() {
               <span>by Yunus</span>
             </p>
             <p className="text-[11px]">
-              Metadata by TMDB · Streaming via VidRift, VidFast, CineSrc, Vidora, VidLink &amp; VidCore
+              Metadata by TMDB · Streaming via VidRift, VidFast, CineSrc, Vidora, VidLink &amp; VidCore ·{" "}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /tv is a raw plain-HTML Route Handler, not a React page */}
+              <a
+                href="/tv"
+                className="underline decoration-[var(--border-subtle)] underline-offset-2 transition hover:text-[var(--text-primary)]"
+              >
+                Lite / TV Mode
+              </a>
             </p>
           </div>
         </div>
