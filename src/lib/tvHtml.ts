@@ -33,9 +33,11 @@ img{display:block;border:0;max-width:100%}
 .tv-nav{background:#12121a;border-bottom:1px solid #262633;padding:10px 16px;position:sticky;top:0;z-index:20}
 .tv-nav-inner{max-width:1280px;margin:0 auto;display:table;width:100%}
 .tv-brand-cell,.tv-links-cell,.tv-user-cell{display:table-cell;vertical-align:middle}
-.tv-brand{font-size:19px;font-weight:bold;letter-spacing:-0.3px;color:#ffffff;white-space:nowrap;display:inline-block;padding:4px 8px;border-radius:8px;border:2px solid transparent}
+.tv-brand{font-size:19px;font-weight:bold;letter-spacing:-0.3px;color:#ffffff;white-space:nowrap;display:inline-block;padding:4px 8px;border-radius:8px;border:2px solid transparent;cursor:pointer}
+.tv-brand:focus{background:#1a1a25}
 .tv-brand span{color:#f43f5e}
 .tv-brand-badge{font-size:10px;font-weight:bold;text-transform:uppercase;background:#262633;color:#fda4af;padding:2px 6px;border-radius:4px;margin-left:6px;vertical-align:middle;letter-spacing:0.6px}
+.tv-brand-reload{color:#94a3b8;font-size:13px;margin-left:5px;vertical-align:middle}
 .tv-links{white-space:nowrap;padding-left:12px}
 .tv-link{display:inline-block;padding:8px 14px;margin:2px 3px 2px 0;border-radius:8px;font-size:14px;font-weight:bold;color:#cbd5e1;background:#1a1a25;border:2px solid transparent}
 .tv-link.active{background:#f43f5e;color:#ffffff}
@@ -210,6 +212,13 @@ const TV_LITE_JS = `
   });
 
   window.addEventListener('load', function(){
+    var brand = document.getElementById('tv-logo-reload');
+    if (brand) {
+      brand.addEventListener('click', function(e){
+        e.preventDefault();
+        window.location.reload();
+      });
+    }
     var target = document.querySelector('[data-tv-autofocus="true"]');
     if (target) {
       try { target.focus({ preventScroll: true }); } catch (err) { target.focus(); }
@@ -287,7 +296,7 @@ export function renderTvDocument(opts: TvPageOptions): string {
     `<style>${TV_LITE_CSS}</style>` +
     `</head><body data-tv-back="${opts.backMode === "history" ? "history" : "nav"}"${opts.pageKind === "watch" ? ' data-tv-page="watch"' : ""}>` +
     `<header class="tv-nav"><div class="tv-nav-inner">` +
-    `<div class="tv-brand-cell"><a class="tv-brand" href="/tv">Next<span>Flix</span><span class="tv-brand-badge">TV Lite</span></a></div>` +
+    `<div class="tv-brand-cell"><a id="tv-logo-reload" class="tv-brand" href="/tv" title="Reload page" aria-label="Reload page">Next<span>Flix</span><span class="tv-brand-badge">TV Lite</span><span class="tv-brand-reload" aria-hidden="true">&#8635;</span></a></div>` +
     `<nav class="tv-links-cell tv-links" aria-label="TV navigation">` +
     navItem("home", "/tv", "Home") +
     navItem("movie", "/tv?tab=movie", "Movies") +
