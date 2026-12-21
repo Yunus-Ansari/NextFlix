@@ -179,12 +179,17 @@ export async function GET(request: NextRequest) {
           `var subBtn=document.getElementById('tv-sub-btn');` +
           `var timeEl=document.getElementById('tv-time');` +
           `var volEl=document.getElementById('tv-vol');` +
+          `var lastUi={play:'',mute:'',vol:'',time:'',sub:''};` +
           `function syncUi(){` +
-          `if(playBtn)playBtn.innerHTML=st.paused?'&#9654; Play':'&#10074;&#10074; Pause';` +
-          `if(muteBtn)muteBtn.innerHTML=st.muted?'Unmute':'Mute';` +
-          `if(volEl)volEl.innerHTML='Vol '+(st.muted?0:Math.round(st.volume*100))+'%';` +
-          `if(timeEl)timeEl.innerHTML=fmt(st.currentTime)+' / '+(st.duration>0?fmt(st.duration):'--:--');` +
-          `if(subBtn){if(st.subtitles&&st.subtitles.length>0){subBtn.style.display='inline-block';var lbl='Off';for(var i=0;i<st.subtitles.length;i++){var t=st.subtitles[i];var tid=t.id||t.lang||t.label||'';if(tid===st.subtitle){lbl=t.label||t.lang||tid;break;}}subBtn.textContent='Subs: '+lbl;}else{subBtn.style.display='none';}}` +
+          `var playTxt=st.paused?'\u25B6 Play':'\u275A\u275A Pause';` +
+          `var muteTxt=st.muted?'Unmute':'Mute';` +
+          `var volTxt='Vol '+(st.muted?0:Math.round(st.volume*100))+'%';` +
+          `var timeTxt=fmt(st.currentTime)+' / '+(st.duration>0?fmt(st.duration):'--:--');` +
+          `if(playBtn&&playTxt!==lastUi.play){lastUi.play=playTxt;playBtn.textContent=playTxt;}` +
+          `if(muteBtn&&muteTxt!==lastUi.mute){lastUi.mute=muteTxt;muteBtn.textContent=muteTxt;}` +
+          `if(volEl&&volTxt!==lastUi.vol){lastUi.vol=volTxt;volEl.textContent=volTxt;}` +
+          `if(timeEl&&timeTxt!==lastUi.time){lastUi.time=timeTxt;timeEl.textContent=timeTxt;}` +
+          `if(subBtn){if(st.subtitles&&st.subtitles.length>0){subBtn.style.display='inline-block';var lbl='Off';for(var i=0;i<st.subtitles.length;i++){var t=st.subtitles[i];var tid=t.id||t.lang||t.label||'';if(tid===st.subtitle){lbl=t.label||t.lang||tid;break;}}var subTxt='Subs: '+lbl;if(subTxt!==lastUi.sub){lastUi.sub=subTxt;subBtn.textContent=subTxt;}}else if(lastUi.sub!=='__hidden'){lastUi.sub='__hidden';subBtn.style.display='none';}}` +
           `}` +
           `window.addEventListener('message',function(e){` +
           `if(e.origin!==origin)return;var d=e.data;if(!d||typeof d!=='object')return;` +
@@ -218,6 +223,7 @@ export async function GET(request: NextRequest) {
         user,
         bodyHtml,
         backMode: "history",
+        pageKind: "watch",
         extraScript,
       })
     );

@@ -91,8 +91,9 @@ img{display:block;border:0;max-width:100%}
 .tv-ep-meta{font-size:11px;color:#94a3b8;margin-top:3px}
 .tv-player-bar{margin-top:14px;background:#14141e;border:1px solid #262633;border-bottom:0;border-radius:10px 10px 0 0;padding:10px 12px}
 .tv-player-title{font-size:16px;font-weight:bold;color:#ffffff;margin:0 0 8px}
-.tv-player-frame-wrap{position:relative;width:100%;padding-bottom:56.25%;background:#000000;border:2px solid #262633;border-radius:0 0 10px 10px;overflow:hidden}
+.tv-player-frame-wrap{position:relative;width:100%;padding-bottom:56.25%;background:#000000;border:0;border-radius:0}
 .tv-player-frame{position:absolute;top:0;left:0;width:100%;height:100%;border:0;background:#000000}
+body[data-tv-page="watch"] .tv-nav{position:static}
 .tv-sources{margin-top:8px}
 .tv-msg{background:#1a1a25;border:1px solid #2d2d3d;color:#cbd5e1;border-radius:8px;padding:12px 14px;font-size:14px;margin-top:12px}
 .tv-msg-err{border-color:#f43f5e;color:#fda4af;background:#261219}
@@ -266,6 +267,7 @@ export interface TvPageOptions {
   bodyHtml: string;
   extraScript?: string;
   backMode?: "nav" | "history";
+  pageKind?: "watch" | "default";
 }
 
 export function renderTvDocument(opts: TvPageOptions): string {
@@ -283,7 +285,7 @@ export function renderTvDocument(opts: TvPageOptions): string {
     `<meta name="theme-color" content="#0a0a0f" />` +
     `<title>${escHtml(opts.title)} — NextFlix TV Lite</title>` +
     `<style>${TV_LITE_CSS}</style>` +
-    `</head><body data-tv-back="${opts.backMode === "history" ? "history" : "nav"}">` +
+    `</head><body data-tv-back="${opts.backMode === "history" ? "history" : "nav"}"${opts.pageKind === "watch" ? ' data-tv-page="watch"' : ""}>` +
     `<header class="tv-nav"><div class="tv-nav-inner">` +
     `<div class="tv-brand-cell"><a class="tv-brand" href="/tv">Next<span>Flix</span><span class="tv-brand-badge">TV Lite</span></a></div>` +
     `<nav class="tv-links-cell tv-links" aria-label="TV navigation">` +
