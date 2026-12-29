@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { withReturnUrl } from "@/lib/returnUrl";
 import { ArrowRight, Film, LogIn, Play, Tv, UserPlus } from "lucide-react";
 
 interface SignedOutCardProps {
@@ -18,6 +19,8 @@ export function SignedOutCard({
   title,
   description,
 }: SignedOutCardProps) {
+  const returnUrl = icon === "history" ? "/history" : "/profile";
+
   return (
     <main className="mx-auto flex min-h-[calc(100vh-140px)] max-w-4xl items-center justify-center px-4 py-10 sm:px-6">
       <div className="nf-glass relative w-full overflow-hidden rounded-[28px] p-6 sm:p-10">
@@ -76,14 +79,14 @@ export function SignedOutCard({
 
           <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
-              href="/login"
+              href={withReturnUrl("/login", returnUrl)}
               className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-6 py-3 text-sm font-bold text-white shadow-[0_10px_28px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] active:scale-[0.98] sm:w-auto"
             >
               <LogIn className="h-4 w-4" />
               Sign In
             </Link>
             <Link
-              href="/signup"
+              href={withReturnUrl("/signup", returnUrl)}
               className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-6 py-3 text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] active:scale-[0.98] sm:w-auto"
             >
               <UserPlus className="h-4 w-4 text-[var(--accent)]" />

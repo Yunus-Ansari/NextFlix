@@ -38,7 +38,10 @@ export function Footer() {
           {/* Top Row: True 3-Column Balanced Grid (Left Brand, Centered Nav, Right Actions) */}
           <div className="grid grid-cols-1 items-center gap-5 md:grid-cols-[1fr_auto_1fr] md:gap-6">
             <div className="flex flex-col items-center gap-1.5 text-center md:items-start md:text-left">
-              <Link href="/" className="transition hover:opacity-90">
+              <Link
+                href="/"
+                className="flex min-h-11 items-center transition hover:opacity-90"
+              >
                 <NextFlixLogo size="sm" />
               </Link>
               <p className="max-w-[260px] text-xs leading-relaxed text-[var(--text-muted)]">
@@ -52,25 +55,25 @@ export function Footer() {
             >
               <Link
                 href="/"
-                className="whitespace-nowrap rounded-full px-3 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)] sm:px-3.5"
+                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-3 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)] sm:px-3.5"
               >
                 Discover
               </Link>
               <Link
                 href="/?type=movie"
-                className="whitespace-nowrap rounded-full px-3 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)] sm:px-3.5"
+                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-3 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)] sm:px-3.5"
               >
                 Movies
               </Link>
               <Link
                 href="/?type=tv"
-                className="whitespace-nowrap rounded-full px-3 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)] sm:px-3.5"
+                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-3 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)] sm:px-3.5"
               >
                 Series
               </Link>
               <Link
                 href="/history"
-                className="whitespace-nowrap rounded-full px-3 py-1.5 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)] sm:px-3.5"
+                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-3 transition hover:bg-[var(--bg-surface-solid)] hover:text-[var(--text-primary)] sm:px-3.5"
               >
                 History
               </Link>
@@ -81,7 +84,7 @@ export function Footer() {
                 <button
                   type="button"
                   onClick={openAppDownloadPopup}
-                  className="flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] active:scale-95"
+                  className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] active:scale-95"
                 >
                   <Download className="h-3.5 w-3.5 text-[var(--accent)]" />
                   <span>Get App</span>
@@ -92,7 +95,7 @@ export function Footer() {
                 type="button"
                 onClick={() => setModalOpen(true)}
                 aria-label="Share NextFlix"
-                className="flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-bold text-white shadow-[0_8px_20px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] active:scale-95"
+                className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-bold text-white shadow-[0_8px_20px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] active:scale-95"
               >
                 <Share2 className="h-3.5 w-3.5" />
                 <span>Share</span>
@@ -115,7 +118,7 @@ export function Footer() {
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /tv is a raw plain-HTML Route Handler, not a React page */}
               <a
                 href="/tv"
-                className="underline decoration-[var(--border-subtle)] underline-offset-2 transition hover:text-[var(--text-primary)]"
+                className="-my-4 inline-block py-4 underline decoration-[var(--border-subtle)] underline-offset-2 transition hover:text-[var(--text-primary)]"
               >
                 Lite / TV Mode
               </a>

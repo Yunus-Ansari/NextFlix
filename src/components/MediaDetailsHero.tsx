@@ -1,11 +1,10 @@
-import Image from "next/image";
+import { ImageWithFallback } from "@/components/ImageWithFallback";
 import Link from "next/link";
 import {
   ArrowLeft,
   CalendarClock,
   Film,
   Globe,
-  Play,
   Star,
   Tv,
 } from "lucide-react";
@@ -13,6 +12,10 @@ import { MobileDetailsInfo } from "@/components/MobileDetailsInfo";
 import { ShareButton } from "@/components/ShareButton";
 import { TrailerModal } from "@/components/TrailerModal";
 import { WatchlistButton } from "@/components/WatchlistButton";
+import {
+  WatchNowButton,
+  type WatchSeasonInfo,
+} from "@/components/WatchNowButton";
 import { formatReleaseDate, getTmdbImageUrl } from "@/lib/media";
 import type { Genre } from "@/types/tmdb";
 
@@ -35,6 +38,9 @@ interface MediaDetailsHeroProps {
   genres: Genre[];
   trailerKey?: string | null;
   watchHref: string;
+  /** Series only: used to work out which episode to continue with */
+  seasons?: WatchSeasonInfo[];
+  lastAired?: { season: number; episode: number } | null;
   backHref: string;
   backLabel: string;
   sharePath: string;
@@ -82,6 +88,8 @@ export function MediaDetailsHero({
   genres,
   trailerKey,
   watchHref,
+  seasons,
+  lastAired,
   backHref,
   backLabel,
   sharePath,
@@ -124,7 +132,7 @@ export function MediaDetailsHero({
       {/* Mobile Visual Showcase (Poster-first top artwork fading into bottom details) */}
       {mobileShowcaseUrl && (
         <div className="pointer-events-none absolute inset-0 md:hidden">
-          <Image
+          <ImageWithFallback
             src={mobileShowcaseUrl}
             alt={title}
             fill
@@ -139,7 +147,7 @@ export function MediaDetailsHero({
       {/* Desktop Full-Bleed Atmospheric Backdrop */}
       {backdropUrl && (
         <div className="pointer-events-none absolute inset-0 hidden md:block">
-          <Image
+          <ImageWithFallback
             src={backdropUrl}
             alt={title}
             fill
@@ -167,24 +175,23 @@ export function MediaDetailsHero({
         {/* Hero Foreground: Large Poster (md+) + Title Metadata + Primary CTAs */}
         <div className="grid grid-cols-1 items-end gap-5 pt-40 sm:pt-48 md:grid-cols-[235px_1fr] md:gap-7 md:pt-8 lg:grid-cols-[275px_1fr]">
           <div className="relative mx-auto hidden aspect-[2/3] w-full overflow-hidden rounded-2xl border border-white/15 bg-zinc-900 shadow-2xl md:block">
-            {posterUrl ? (
-              <Image
-                src={posterUrl}
-                alt={title}
-                fill
-                priority
-                sizes="240px"
-                className="object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-zinc-500">
-                {mediaType === "tv" ? (
-                  <Tv className="h-10 w-10" />
-                ) : (
-                  <Film className="h-10 w-10" />
-                )}
-              </div>
-            )}
+            <ImageWithFallback
+              src={posterUrl}
+              alt={title}
+              fill
+              priority
+              sizes="240px"
+              className="object-cover"
+              fallback={
+                <div className="flex h-full w-full items-center justify-center text-zinc-500">
+                  {mediaType === "tv" ? (
+                    <Tv className="h-10 w-10" />
+                  ) : (
+                    <Film className="h-10 w-10" />
+                  )}
+                </div>
+              }
+            />
           </div>
 
           <div className="space-y-2.5 md:space-y-4">
@@ -248,13 +255,13 @@ export function MediaDetailsHero({
             {/* Primary CTA Row */}
             <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:flex-wrap sm:items-center md:gap-2.5">
               {!unreleased ? (
-                <Link
-                  href={watchHref}
-                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-6 py-2.5 text-sm font-bold text-white shadow-[0_12px_28px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] active:scale-[0.98] sm:min-h-[48px] sm:w-auto"
-                >
-                  <Play className="h-4 w-4 fill-white" />
-                  <span>Watch Now</span>
-                </Link>
+                <WatchNowButton
+                  tmdbId={tmdbId}
+                  mediaType={mediaType}
+                  defaultHref={watchHref}
+                  seasons={seasons}
+                  lastAired={lastAired}
+                />
               ) : (
                 <span className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-5 py-2.5 text-sm font-semibold text-zinc-200 backdrop-blur-md sm:min-h-[48px] sm:w-auto">
                   <CalendarClock className="h-4 w-4 text-[var(--accent)]" />

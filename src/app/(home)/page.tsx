@@ -22,6 +22,16 @@ interface HomePageProps {
   }>;
 }
 
+/** Keeps one failed TMDB request from emptying the whole page. */
+async function loadOr<T>(name: string, request: Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await request;
+  } catch (error) {
+    console.error(`Failed to load ${name} from TMDB:`, error);
+    return fallback;
+  }
+}
+
 export default async function HomePage({ searchParams }: HomePageProps) {
   const resolvedParams = await searchParams;
   const rawType = resolvedParams.type;
@@ -33,29 +43,21 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const currentYear = new Date().getFullYear();
   const todayIso = getTodayIsoDate();
 
-  let initialItems: MediaItem[] = [];
-  let initialTotalPages = 1;
-  let movieGenres: Genre[] = [];
-  let tvGenres: Genre[] = [];
-  let topTenAll: MediaItem[] = [];
-  let topTenMovies: MediaItem[] = [];
-  let topTenTv: MediaItem[] = [];
-  let upcomingItems: MediaItem[] = [];
-  let newlyArrivedItems: MediaItem[] = [];
-  let curatedCollections: CuratedCollectionData[] = [];
+  const noPage = { results: [] as MediaItem[], total_pages: 1 };
 
-  try {
-    const [
-      mediaRes,
-      fetchedMovieGenres,
-      fetchedTvGenres,
-      fetchedTopAll,
-      fetchedTopMovies,
-      fetchedTopTv,
-      fetchedUpcoming,
-      fetchedNewlyArrived,
-      fetchedCuratedCollections,
-    ] = await Promise.all([
+  const [
+    mediaRes,
+    movieGenres,
+    tvGenres,
+    topTenAll,
+    topTenMovies,
+    topTenTv,
+    upcoming,
+    newlyArrivedItems,
+    curatedCollections,
+  ] = await Promise.all([
+    loadOr<{ results: MediaItem[]; total_pages: number }>(
+      "titles",
       initialQuery
         ? searchMedia({
             query: initialQuery,
@@ -67,46 +69,44 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         : initialType === "all"
         ? getTrending("all", "week", 1)
         : discoverMedia({ type: initialType, page: 1, onlyReleased: true }),
-      getGenres("movie"),
-      getGenres("tv"),
-      getTopTen("all"),
-      getTopTen("movie"),
-      getTopTen("tv"),
-      getUpcomingMedia(1),
+      noPage
+    ),
+    loadOr<Genre[]>("movie genres", getGenres("movie"), []),
+    loadOr<Genre[]>("series genres", getGenres("tv"), []),
+    loadOr<MediaItem[]>("top 10", getTopTen("all"), []),
+    loadOr<MediaItem[]>("top 10 movies", getTopTen("movie"), []),
+    loadOr<MediaItem[]>("top 10 series", getTopTen("tv"), []),
+    loadOr<{ results: MediaItem[] }>("upcoming", getUpcomingMedia(1), noPage),
+    loadOr<MediaItem[]>(
+      "new arrivals",
       getNewlyArrived(
         initialType === "movie" || initialType === "tv" ? initialType : "all"
       ),
-      getCuratedCollections(),
-    ]);
+      []
+    ),
+    loadOr<CuratedCollectionData[]>("collections", getCuratedCollections(), []),
+  ]);
 
-    initialItems =
-      !initialQuery && initialType === "all"
-        ? await filterVerifiedReleased(mediaRes.results, todayIso)
-        : mediaRes.results;
-    initialTotalPages = mediaRes.total_pages;
-    movieGenres = fetchedMovieGenres;
-    tvGenres = fetchedTvGenres;
-    topTenAll = fetchedTopAll;
-    topTenMovies = fetchedTopMovies;
-    topTenTv = fetchedTopTv;
-    upcomingItems = fetchedUpcoming.results;
-    newlyArrivedItems = fetchedNewlyArrived;
-    curatedCollections = fetchedCuratedCollections;
-  } catch (error) {
-    console.error("Failed to load initial TMDB data:", error);
-  }
+  const initialItems =
+    !initialQuery && initialType === "all"
+      ? await loadOr(
+          "release dates",
+          filterVerifiedReleased(mediaRes.results, todayIso),
+          mediaRes.results
+        )
+      : mediaRes.results;
 
   return (
     <BrowseClient
       key={`${initialType}-${initialQuery}`}
       initialItems={initialItems}
-      initialTotalPages={initialTotalPages}
+      initialTotalPages={mediaRes.total_pages}
       movieGenres={movieGenres}
       tvGenres={tvGenres}
       topTenAll={topTenAll}
       topTenMovies={topTenMovies}
       topTenTv={topTenTv}
-      upcomingItems={upcomingItems}
+      upcomingItems={upcoming.results}
       newlyArrivedItems={newlyArrivedItems}
       curatedCollections={curatedCollections}
       todayIso={todayIso}

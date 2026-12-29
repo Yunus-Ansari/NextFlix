@@ -696,7 +696,7 @@ export function BrowseClient({
                 <button
                   type="button"
                   onClick={() => handleSelectType("upcoming")}
-                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
                 >
                   <CalendarClock className="h-3.5 w-3.5 text-[var(--accent)]" />
                   <span>Upcoming</span>
@@ -704,7 +704,7 @@ export function BrowseClient({
                 <button
                   type="button"
                   onClick={() => setExpandedGrid(true)}
-                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
                   <span>Browse All</span>
@@ -714,7 +714,7 @@ export function BrowseClient({
               <button
                 type="button"
                 onClick={() => setFiltersModalOpen(true)}
-                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
                   activeFilterCount > 0
                     ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
                     : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
@@ -837,7 +837,7 @@ export function BrowseClient({
                   <button
                     type="button"
                     onClick={() => setExpandedGrid(false)}
-                    className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                    className="min-h-11 cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
                   >
                     Back to Shelves
                   </button>
@@ -859,7 +859,7 @@ export function BrowseClient({
                 <button
                   type="button"
                   onClick={() => setFiltersModalOpen(true)}
-                  className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                     activeFilterCount > 0
                       ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
                       : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
@@ -883,7 +883,7 @@ export function BrowseClient({
                     key={chip.id}
                     type="button"
                     onClick={chip.onClear}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--accent)]/35 bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-text)] transition hover:opacity-85"
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--accent)]/35 bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent-text)] transition hover:opacity-85"
                   >
                     <span>{chip.label}</span>
                     <X className="h-3 w-3" />
@@ -892,7 +892,7 @@ export function BrowseClient({
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+                  className="min-h-11 cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
                 >
                   Reset All
                 </button>
@@ -926,7 +926,7 @@ export function BrowseClient({
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="mt-4 cursor-pointer rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--accent-hover)]"
+                    className="mt-4 min-h-11 cursor-pointer rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--accent-hover)]"
                   >
                     Reset Filters
                   </button>
@@ -996,7 +996,7 @@ export function BrowseClient({
                 type="button"
                 onClick={() => setFiltersModalOpen(false)}
                 aria-label="Close filters"
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1014,7 +1014,7 @@ export function BrowseClient({
                         key={mediaOption}
                         type="button"
                         onClick={() => handleSelectType(mediaOption)}
-                        className={`min-h-[38px] cursor-pointer truncate rounded-xl px-2 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                        className={`min-h-11 cursor-pointer truncate rounded-xl px-2 py-1.5 text-xs font-semibold transition sm:text-sm ${
                           type === mediaOption
                             ? "bg-[var(--accent)] text-white shadow-sm"
                             : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -1033,7 +1033,7 @@ export function BrowseClient({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+              <div className="grid grid-cols-2 gap-x-2.5 gap-y-3.5 sm:grid-cols-3 sm:gap-x-3">
                 <FilterSelect
                   label="Genre"
                   value={genre}
@@ -1092,14 +1092,14 @@ export function BrowseClient({
                 type="button"
                 onClick={resetFilters}
                 disabled={!hasActiveFilters}
-                className="min-h-[42px] cursor-pointer rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm"
+                className="min-h-11 cursor-pointer rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm"
               >
                 Reset All
               </button>
               <button
                 type="button"
                 onClick={() => setFiltersModalOpen(false)}
-                className="min-h-[42px] flex-1 cursor-pointer rounded-xl bg-[var(--accent)] px-5 text-xs font-bold text-white shadow-[0_8px_20px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] sm:flex-initial sm:text-sm"
+                className="min-h-11 flex-1 cursor-pointer rounded-xl bg-[var(--accent)] px-5 text-xs font-bold text-white shadow-[0_8px_20px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] sm:flex-initial sm:text-sm"
               >
                 Show Titles
               </button>

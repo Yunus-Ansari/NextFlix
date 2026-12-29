@@ -25,15 +25,24 @@ function getLocalDevOrigins(): string[] {
 const nextConfig: NextConfig = {
   allowedDevOrigins: getLocalDevOrigins(),
 
-  // Allow loading poster, backdrop, and episode images from TMDB's CDN
-  images: {
-    remotePatterns: [
+  // The watchlist lives in a tab of the history page
+  redirects() {
+    return [
       {
-        protocol: "https",
-        hostname: "image.tmdb.org",
-        pathname: "/t/p/**",
+        source: "/watchlist",
+        destination: "/history?tab=watchlist",
+        permanent: false,
       },
-    ],
+    ];
+  },
+
+  // Serve images straight from TMDB's CDN, which already hosts every size below.
+  // Nothing goes through Vercel's image optimizer, so its limits and timeouts don't apply.
+  images: {
+    loader: "custom",
+    loaderFile: "./src/lib/tmdbImageLoader.ts",
+    imageSizes: [92, 154, 185, 300],
+    deviceSizes: [342, 500, 780, 1280],
   },
 };
 

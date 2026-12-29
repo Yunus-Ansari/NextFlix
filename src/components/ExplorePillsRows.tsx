@@ -124,7 +124,7 @@ export function PopularLanguagesRow({
             onClick={() => scrollByDirection(-1)}
             disabled={!canScrollLeft}
             aria-label="Scroll languages left"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -133,7 +133,7 @@ export function PopularLanguagesRow({
             onClick={() => scrollByDirection(1)}
             disabled={!canScrollRight}
             aria-label="Scroll languages right"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -225,7 +225,7 @@ export function PopularGenresRow({
             onClick={() => scrollByDirection(-1)}
             disabled={!canScrollLeft}
             aria-label="Scroll genres left"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -234,7 +234,7 @@ export function PopularGenresRow({
             onClick={() => scrollByDirection(1)}
             disabled={!canScrollRight}
             aria-label="Scroll genres right"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -318,7 +318,7 @@ export function PopularPlatformsRow({
             onClick={() => scrollByDirection(-1)}
             disabled={!canScrollLeft}
             aria-label="Scroll streaming platforms left"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -327,7 +327,7 @@ export function PopularPlatformsRow({
             onClick={() => scrollByDirection(1)}
             disabled={!canScrollRight}
             aria-label="Scroll streaming platforms right"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

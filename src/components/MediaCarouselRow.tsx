@@ -90,7 +90,7 @@ export function MediaCarouselRow({
             <button
               type="button"
               onClick={onAction}
-              className="cursor-pointer whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              className="min-h-11 cursor-pointer whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
             >
               {mobileActionLabel ? (
                 <>
@@ -109,7 +109,7 @@ export function MediaCarouselRow({
               onClick={() => scrollByDirection(-1)}
               disabled={!canScrollLeft}
               aria-label={`Scroll ${title} left`}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
+              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -118,7 +118,7 @@ export function MediaCarouselRow({
               onClick={() => scrollByDirection(1)}
               disabled={!canScrollRight}
               aria-label={`Scroll ${title} right`}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
+              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -141,7 +141,11 @@ export function MediaCarouselRow({
             key={`${keyPrefix}-${item.media_type ?? "media"}-${item.id}`}
             className="w-[155px] shrink-0 sm:w-[190px]"
           >
-            <MediaCard item={item} todayIso={todayIso} />
+            <MediaCard
+              item={item}
+              todayIso={todayIso}
+              sizes="(max-width: 639px) 155px, 190px"
+            />
           </div>
         ))}
       </div>

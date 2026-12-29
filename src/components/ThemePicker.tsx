@@ -62,7 +62,7 @@ export function ThemePicker({ onSelect, columns = 2 }: ThemePickerProps) {
                     <Check className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
                   )}
                 </div>
-                <span className="mt-1.5 truncate text-xs font-semibold text-[var(--text-primary)]">
+                <span className="mt-1.5 text-xs leading-snug font-semibold text-[var(--text-primary)]">
                   {option.label}
                 </span>
               </button>

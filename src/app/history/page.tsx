@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import Image from "next/image";
+import { ImageWithFallback } from "@/components/ImageWithFallback";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -88,23 +88,22 @@ function LibraryCard({
         href={playHref}
         className="relative aspect-[2/3] w-[82px] shrink-0 overflow-hidden rounded-2xl bg-zinc-800 shadow-md sm:w-24"
       >
-        {posterUrl ? (
-          <Image
-            src={posterUrl}
-            alt={title}
-            fill
-            sizes="(max-width: 640px) 82px, 96px"
-            className="object-cover"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-zinc-500">
-            {mediaType === "tv" ? (
-              <Tv className="h-6 w-6" />
-            ) : (
-              <Film className="h-6 w-6" />
-            )}
-          </div>
-        )}
+        <ImageWithFallback
+          src={posterUrl}
+          alt={title}
+          fill
+          sizes="(max-width: 640px) 82px, 96px"
+          className="object-cover"
+          fallback={
+            <div className="flex h-full w-full items-center justify-center text-zinc-500">
+              {mediaType === "tv" ? (
+                <Tv className="h-6 w-6" />
+              ) : (
+                <Film className="h-6 w-6" />
+              )}
+            </div>
+          }
+        />
       </Link>
 
       <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">

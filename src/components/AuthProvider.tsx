@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useState,
+  useSyncExternalStore,
 } from "react";
 import type { AuthUser } from "@/lib/auth";
 
@@ -88,6 +89,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function useAuth() {
-  return useContext(AuthContext);
+const subscribeToNothing = () => () => {};
+
+/**
+ * The server always renders the "still checking" state. Parts of the page can
+ * hydrate after /api/auth/me has answered, so keep reporting that state until
+ * the calling component has hydrated; otherwise its HTML would not match.
+ */
+export function useAuth(): AuthContextValue {
+  const auth = useContext(AuthContext);
+  const hydrated = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false
+  );
+
+  return hydrated
+    ? auth
+    : { ...auth, user: null, loading: true, mongoConfigured: true };
 }

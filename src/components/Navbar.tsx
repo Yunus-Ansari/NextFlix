@@ -11,6 +11,7 @@ import { SearchModal } from "@/components/SearchModal";
 import { ThemePicker } from "@/components/ThemePicker";
 import { THEME_OPTIONS, useTheme } from "@/components/ThemeProvider";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import { withReturnUrl } from "@/lib/returnUrl";
 
 interface NavbarProps {
   activeType?: "all" | "movie" | "tv";
@@ -154,22 +155,22 @@ export function Navbar({
           hideOnMobile ? "hidden md:block" : ""
         }`}
       >
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
           {/* Brand Logo */}
           <Link
             href="/"
             onClick={() => onTypeSelect?.("all")}
-            className="nf-focus-ring -mx-2 -my-1 shrink-0 rounded-xl px-2 py-1 transition hover:opacity-90"
+            className="nf-focus-ring -mx-2 flex min-h-11 shrink-0 items-center rounded-xl px-2 transition hover:opacity-90"
           >
             <NextFlixLogo />
           </Link>
 
           {/* Desktop Navigation Pills */}
-          <nav className="hidden items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 md:flex">
+          <nav className="hidden items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 md:flex">
             <button
               type="button"
               onClick={() => handleTypeNav("all")}
-              className={`flex h-9 cursor-pointer items-center justify-center rounded-full px-4 text-sm font-semibold transition ${
+              className={`flex h-11 cursor-pointer items-center justify-center rounded-full px-4 text-sm font-semibold transition ${
                 isHomeRoute && (activeType === "all" || !activeType)
                   ? "bg-[var(--accent)] text-white shadow-sm"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -180,7 +181,7 @@ export function Navbar({
             <button
               type="button"
               onClick={() => handleTypeNav("movie")}
-              className={`flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
+              className={`flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
                 activeType === "movie"
                   ? "bg-[var(--accent)] text-white shadow-sm"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -192,7 +193,7 @@ export function Navbar({
             <button
               type="button"
               onClick={() => handleTypeNav("tv")}
-              className={`flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
+              className={`flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
                 activeType === "tv"
                   ? "bg-[var(--accent)] text-white shadow-sm"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -203,7 +204,7 @@ export function Navbar({
             </button>
             <Link
               href="/history"
-              className={`flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
+              className={`flex h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
                 pathname === "/history"
                   ? "bg-[var(--accent)] text-white shadow-sm"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -223,7 +224,7 @@ export function Navbar({
                 onClick={() => setThemeMenuOpen((prev) => !prev)}
                 aria-label="Change theme"
                 title="Change theme"
-                className="flex h-9 w-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] lg:h-auto lg:w-auto lg:px-3.5 lg:py-2"
+                className="flex h-11 w-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] lg:w-auto lg:px-4"
               >
                 <Palette className="h-4 w-4 text-[var(--accent)]" />
                 <span className="hidden lg:inline">Theme</span>
@@ -233,7 +234,7 @@ export function Navbar({
                 <div
                   role="dialog"
                   aria-label="Choose theme"
-                  className="absolute right-0 mt-2 w-72 overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] p-3.5 shadow-2xl"
+                  className="absolute right-0 mt-2 max-h-[calc(100dvh-6rem)] w-[22rem] overflow-y-auto overscroll-contain rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)] p-3.5 shadow-2xl"
                 >
                   <ThemePicker onSelect={() => setThemeMenuOpen(false)} />
                 </div>
@@ -246,7 +247,7 @@ export function Navbar({
                 type="button"
                 onClick={() => setSearchOpenRef.current(true)}
                 aria-label="Open search modal"
-                className="hidden min-h-[36px] cursor-pointer items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] md:flex md:h-9 md:w-9 md:px-0 lg:h-auto lg:w-56 lg:justify-between lg:px-4"
+                className="hidden cursor-pointer items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] md:flex md:h-11 md:w-11 md:px-0 lg:w-56 lg:justify-between lg:px-4"
               >
                 <span className="flex items-center gap-2 truncate">
                   <Search className="h-4 w-4 shrink-0 text-[var(--accent)]" />
@@ -265,7 +266,7 @@ export function Navbar({
               type="button"
               onClick={() => setMobileThemeOpen(true)}
               aria-label="Change theme"
-              className="flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 transition active:scale-95 hover:border-[var(--accent)] md:hidden"
+              className="flex h-11 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 transition active:scale-95 hover:border-[var(--accent)] md:hidden"
             >
               <Palette className="h-4 w-4 text-[var(--accent)]" />
               <span className="flex items-center -space-x-1">
@@ -281,13 +282,21 @@ export function Navbar({
             </button>
 
             {/* Auth / Profile Pill (Shared responsive: clean avatar or Sign In) */}
-            {!authLoading &&
-              (user ? (
+            {authLoading ? (
+              // Same size as the Sign In button, so the header doesn't shift when it arrives
+              <span
+                aria-hidden="true"
+                className="flex h-11 animate-pulse items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] px-3.5 text-xs font-bold md:px-4"
+              >
+                <span className="h-3.5 w-3.5" />
+                <span className="invisible">Sign In</span>
+              </span>
+            ) : user ? (
                 <Link
                   href="/profile"
                   title={user.name}
                   onClick={() => triggerNavigationLoader()}
-                  className={`flex h-10 items-center gap-2 rounded-full border p-1 pr-2.5 text-xs font-semibold transition active:scale-95 md:h-auto lg:px-2.5 lg:py-1.5 ${
+                  className={`flex h-11 min-w-11 items-center justify-center gap-2 rounded-full border px-2 text-xs font-semibold transition active:scale-95 lg:px-3 ${
                     pathname === "/profile"
                       ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]"
                       : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent)]"
@@ -305,14 +314,14 @@ export function Navbar({
                 </Link>
               ) : (
                 <Link
-                  href="/login"
+                  href={withReturnUrl("/login", pathname)}
                   onClick={() => triggerNavigationLoader()}
-                  className="flex h-10 items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 text-xs font-bold text-white shadow-[0_6px_20px_-6px_var(--accent-glow)] transition active:scale-95 hover:bg-[var(--accent-hover)] md:h-auto md:px-4 md:py-2"
+                  className="flex h-11 items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 text-xs font-bold text-white shadow-[0_6px_20px_-6px_var(--accent-glow)] transition active:scale-95 hover:bg-[var(--accent-hover)] md:px-4"
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   <span>Sign In</span>
                 </Link>
-              ))}
+              )}
           </div>
         </div>
       </header>
@@ -343,7 +352,7 @@ export function Navbar({
                 type="button"
                 onClick={() => setMobileThemeOpen(false)}
                 aria-label="Close theme picker"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--text-muted)]"
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--text-muted)]"
               >
                 <X className="h-4 w-4" />
               </button>

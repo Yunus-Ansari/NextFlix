@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ImageWithFallback } from "@/components/ImageWithFallback";
 import Link from "next/link";
 import { CalendarClock, Play, Star, Film, Tv } from "lucide-react";
 import {
@@ -12,9 +12,18 @@ import type { MediaItem } from "@/types/tmdb";
 interface MediaCardProps {
   item: MediaItem;
   todayIso?: string;
+  /** Rendered width of the card; defaults to the browse grid's columns */
+  sizes?: string;
 }
 
-export function MediaCard({ item, todayIso }: MediaCardProps) {
+const GRID_SIZES =
+  "(max-width: 639px) 50vw, (max-width: 767px) 33vw, (max-width: 1023px) 25vw, 230px";
+
+export function MediaCard({
+  item,
+  todayIso,
+  sizes = GRID_SIZES,
+}: MediaCardProps) {
   const { title, year, rawDate, type } = getMediaDisplayInfo(item);
   const unreleased = isMediaUnreleased(item, todayIso);
   const posterUrl = getTmdbImageUrl(item.poster_path, "w500");
@@ -29,25 +38,24 @@ export function MediaCard({ item, todayIso }: MediaCardProps) {
     >
       {/* Poster Container */}
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-zinc-800">
-        {posterUrl ? (
-          <Image
-            src={posterUrl}
-            alt={title}
-            fill
-            draggable={false}
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
-            className="object-cover transition duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center text-zinc-400">
-            {type === "tv" ? (
-              <Tv className="h-10 w-10" />
-            ) : (
-              <Film className="h-10 w-10" />
-            )}
-            <span className="text-xs font-medium">{title}</span>
-          </div>
-        )}
+        <ImageWithFallback
+          src={posterUrl}
+          alt={title}
+          fill
+          draggable={false}
+          sizes={sizes}
+          className="object-cover transition duration-500 group-hover:scale-105"
+          fallback={
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center text-zinc-400">
+              {type === "tv" ? (
+                <Tv className="h-10 w-10" />
+              ) : (
+                <Film className="h-10 w-10" />
+              )}
+              <span className="text-xs font-medium">{title}</span>
+            </div>
+          }
+        />
 
         {/* Top Badges — inset 12px from edges so pills never touch rounded card border */}
         <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between gap-2">
@@ -94,10 +102,9 @@ export function MediaCard({ item, todayIso }: MediaCardProps) {
         <h3 className="line-clamp-1 text-sm font-semibold text-[var(--text-primary)] transition group-hover:text-[var(--accent)]">
           {title}
         </h3>
-        <div className="mt-1 flex items-center justify-between text-xs text-[var(--text-muted)]">
-          <span>{unreleased ? formatReleaseDate(rawDate) : year}</span>
-          <span className="text-[11px] opacity-80">TMDB #{item.id}</span>
-        </div>
+        <p className="mt-1 text-xs text-[var(--text-muted)]">
+          {unreleased ? formatReleaseDate(rawDate) : year}
+        </p>
       </div>
     </Link>
   );

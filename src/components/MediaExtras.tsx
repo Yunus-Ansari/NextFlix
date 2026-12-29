@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ImageWithFallback } from "@/components/ImageWithFallback";
 import { Sparkles, User } from "lucide-react";
 import { MediaCarouselRow } from "@/components/MediaCarouselRow";
 import { getTmdbImageUrl, getTodayIsoDate } from "@/lib/media";
@@ -53,19 +53,18 @@ export function MediaExtras({
                   className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5"
                 >
                   <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-zinc-800">
-                    {photoUrl ? (
-                      <Image
-                        src={photoUrl}
-                        alt={person.name}
-                        fill
-                        sizes="48px"
-                        className="object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-zinc-500">
-                        <User className="h-5 w-5" />
-                      </div>
-                    )}
+                    <ImageWithFallback
+                      src={photoUrl}
+                      alt={person.name}
+                      fill
+                      sizes="48px"
+                      className="object-cover"
+                      fallback={
+                        <div className="flex h-full w-full items-center justify-center text-zinc-500">
+                          <User className="h-5 w-5" />
+                        </div>
+                      }
+                    />
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-[var(--text-primary)]">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
+import { ImageWithFallback } from "@/components/ImageWithFallback";
 import Link from "next/link";
 import {
   ChevronDown,
@@ -9,11 +9,13 @@ import {
   ChevronRight,
   Clock,
   Loader2,
+  RotateCw,
   Play,
   Star,
   Tv,
   X,
 } from "lucide-react";
+import { useSelectedSeason } from "@/components/SelectedSeason";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { useHorizontalStrip } from "@/hooks/useHorizontalStrip";
 import { getTmdbImageUrl } from "@/lib/media";
@@ -98,7 +100,8 @@ export function TvEpisodesPanel({
     seasonCacheRef.current = seasonCache;
   }, [seasonCache]);
 
-  const [loadingSeason, setLoadingSeason] = useState(false);
+  const [failedSeason, setFailedSeason] = useState<number | null>(null);
+  const selectedSeason = useSelectedSeason();
   const [mobileSeasonOpen, setMobileSeasonOpen] = useState(false);
 
   const {
@@ -146,28 +149,10 @@ export function TvEpisodesPanel({
     strip.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
   }, [browsingSeason, desktopStripRef]);
 
-  const ensureSeasonLoaded = useCallback(
-    async (seasonNumber: number) => {
-      if (seasonCacheRef.current[seasonNumber]) return;
-      setLoadingSeason(true);
-      try {
-        const res = await fetch(`/api/tmdb/tv/${tvId}/season/${seasonNumber}`);
-        if (!res.ok) throw new Error("Failed to fetch season");
-        const data: SeasonDetails = await res.json();
-        setSeasonCache((prev) => ({ ...prev, [seasonNumber]: data }));
-        onSeasonLoaded?.(seasonNumber, data);
-      } catch (error) {
-        console.error("Error loading season:", error);
-      } finally {
-        setLoadingSeason(false);
-      }
-    },
-    [onSeasonLoaded, tvId]
-  );
-
-  // Ensure controlled season changes (e.g. from player Next Ep) fetch season data cleanly
+  // Fetch the season being browsed, whether it was picked here or by the player's Next Ep
   useEffect(() => {
     if (seasonCacheRef.current[browsingSeason]) return;
+    if (failedSeason === browsingSeason) return;
     let cancelled = false;
     fetch(`/api/tmdb/tv/${tvId}/season/${browsingSeason}`)
       .then((res) =>
@@ -178,19 +163,29 @@ export function TvEpisodesPanel({
         setSeasonCache((prev) => ({ ...prev, [browsingSeason]: data }));
         onSeasonLoaded?.(browsingSeason, data);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setFailedSeason(browsingSeason);
+      });
     return () => {
       cancelled = true;
     };
-  }, [browsingSeason, onSeasonLoaded, tvId]);
+  }, [browsingSeason, failedSeason, onSeasonLoaded, tvId]);
 
-  async function handleSeasonBrowse(seasonNumber: number) {
+  function handleSeasonBrowse(seasonNumber: number) {
+    // Picking a season again also retries one that failed to load
+    setFailedSeason(null);
     setBrowsingSeason(seasonNumber);
-    await ensureSeasonLoaded(seasonNumber);
+    selectedSeason?.setSeason(seasonNumber);
   }
 
   const browsedSeasonDetails = seasonCache[browsingSeason];
   const episodes = browsedSeasonDetails?.episodes ?? [];
+  const seasonFailed = !browsedSeasonDetails && failedSeason === browsingSeason;
+  const loadingSeason = !browsedSeasonDetails && !seasonFailed;
+  // The series info already has the count, so it can show before the episodes load
+  const episodeCount =
+    browsedSeasonDetails?.episodes.length ??
+    seasons.find((s) => s.season_number === browsingSeason)?.episode_count;
 
   return (
     <div className="nf-glass rounded-[24px] p-4 sm:p-6">
@@ -214,8 +209,9 @@ export function TvEpisodesPanel({
               )}
           </div>
           <p className="text-xs text-[var(--text-muted)]">
-            {browsingSeason === 0 ? "Specials" : `Season ${browsingSeason}`} ·{" "}
-            {episodes.length} Episodes
+            {browsingSeason === 0 ? "Specials" : `Season ${browsingSeason}`}
+            {episodeCount !== undefined &&
+              ` · ${episodeCount} ${episodeCount === 1 ? "Episode" : "Episodes"}`}
           </p>
         </div>
 
@@ -387,7 +383,9 @@ export function TvEpisodesPanel({
         <div className="mt-5 space-y-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-[var(--accent)]">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Loading Season {browsingSeason} episodes...
+            Loading{" "}
+            {browsingSeason === 0 ? "specials" : `Season ${browsingSeason} episodes`}
+            ...
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, idx) => (
@@ -397,6 +395,21 @@ export function TvEpisodesPanel({
               />
             ))}
           </div>
+        </div>
+      ) : seasonFailed ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center gap-3 py-10 text-center text-sm text-[var(--text-muted)]"
+        >
+          These episodes couldn&apos;t be loaded.
+          <button
+            type="button"
+            onClick={() => setFailedSeason(null)}
+            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)]"
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+            Try again
+          </button>
         </div>
       ) : episodes.length === 0 ? (
         <div className="py-10 text-center text-sm text-[var(--text-muted)]">
@@ -420,19 +433,18 @@ export function TvEpisodesPanel({
             const innerContent = (
               <>
                 <div className="relative aspect-video w-full overflow-hidden bg-zinc-800">
-                  {stillUrl ? (
-                    <Image
-                      src={stillUrl}
-                      alt={ep.name}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 33vw"
-                      className="object-cover transition duration-300 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-zinc-500">
-                      <Tv className="h-8 w-8" />
-                    </div>
-                  )}
+                  <ImageWithFallback
+                    src={stillUrl}
+                    alt={ep.name}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover transition duration-300 group-hover:scale-105"
+                    fallback={
+                      <div className="flex h-full w-full items-center justify-center text-zinc-500">
+                        <Tv className="h-8 w-8" />
+                      </div>
+                    }
+                  />
 
                   <div className="absolute top-2.5 left-2.5 rounded-lg bg-black/75 px-2 py-0.5 text-xs font-bold text-white backdrop-blur-md">
                     E{ep.episode_number}

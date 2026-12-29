@@ -12,6 +12,7 @@ import { getMovieDetails, getTvDetails, getTvSeasonDetails } from "@/lib/tmdb";
 import {
   escHtml,
   renderTvCard,
+  renderTvPoster,
   renderTvDocument,
   safeJson,
   tvHtmlResponse,
@@ -83,9 +84,7 @@ export async function GET(request: NextRequest) {
       let bodyHtml =
         `<div class="tv-detail-card"><div class="tv-detail-table">` +
         `<div class="tv-detail-poster"><div class="tv-poster-box">` +
-        (poster
-          ? `<img src="${escHtml(poster)}" alt="${escHtml(movie.title)}" />`
-          : `<div class="tv-poster-empty">${escHtml(movie.title)}</div>`) +
+        renderTvPoster(poster, movie.title) +
         `</div></div>` +
         `<div class="tv-detail-info">` +
         `<h1 class="tv-detail-title">${escHtml(movie.title)}</h1>` +
@@ -169,9 +168,7 @@ export async function GET(request: NextRequest) {
     let bodyHtml =
       `<div class="tv-detail-card"><div class="tv-detail-table">` +
       `<div class="tv-detail-poster"><div class="tv-poster-box">` +
-      (poster
-        ? `<img src="${escHtml(poster)}" alt="${escHtml(show.name)}" />`
-        : `<div class="tv-poster-empty">${escHtml(show.name)}</div>`) +
+      renderTvPoster(poster, show.name) +
       `</div></div>` +
       `<div class="tv-detail-info">` +
       `<h1 class="tv-detail-title">${escHtml(show.name)}</h1>` +

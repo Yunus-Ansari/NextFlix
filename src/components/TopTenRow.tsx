@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
+import { ImageWithFallback } from "@/components/ImageWithFallback";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Film, Flame, Star, Tv } from "lucide-react";
 import { useHorizontalStrip } from "@/hooks/useHorizontalStrip";
@@ -81,7 +81,7 @@ export function TopTenRow({
                     key={tab.id}
                     type="button"
                     onClick={() => setSelectedTab(tab.id)}
-                    className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    className={`min-h-11 min-w-11 cursor-pointer rounded-full px-3.5 text-xs font-semibold transition ${
                       active
                         ? "bg-[var(--accent)] text-white shadow-sm"
                         : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -102,7 +102,7 @@ export function TopTenRow({
             onClick={() => scrollByDirection(-1)}
             disabled={!canScrollLeft}
             aria-label="Scroll Top 10 left"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -111,7 +111,7 @@ export function TopTenRow({
             onClick={() => scrollByDirection(1)}
             disabled={!canScrollRight}
             aria-label="Scroll Top 10 right"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -144,13 +144,13 @@ export function TopTenRow({
               className={`nf-focus-group group relative flex shrink-0 flex-col focus-visible:z-20 focus-visible:outline-none ${
                 isTen
                   ? "w-[192px] sm:w-[232px]"
-                  : "w-[168px] sm:w-[200px]"
+                  : "w-[176px] sm:w-[212px]"
               }`}
             >
               {/* Poster + Rank Numeral layer (strictly separate from the title below) */}
               <div
                 className={`relative ${
-                  isTen ? "pl-14 sm:pl-[72px]" : "pl-8 sm:pl-10"
+                  isTen ? "pl-14 sm:pl-[72px]" : "pl-10 sm:pl-[52px]"
                 }`}
               >
                 {/* Rank Numeral positioned BEHIND poster (z-0), blending with --bg-app */}
@@ -160,7 +160,7 @@ export function TopTenRow({
                     color: "var(--bg-app)",
                     WebkitTextStroke: "2px var(--text-muted)",
                   }}
-                  className={`pointer-events-none absolute bottom-1 left-0 z-0 select-none font-black leading-[0.82] opacity-50 transition duration-300 group-hover:opacity-85 group-focus-visible:opacity-90 ${
+                  className={`pointer-events-none absolute bottom-1 left-0 z-0 select-none font-black leading-[0.82] opacity-85 transition duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 ${
                     isTen
                       ? "text-[66px] tracking-[-0.12em] sm:text-[86px]"
                       : "text-[88px] tracking-tight sm:text-[112px]"
@@ -171,24 +171,23 @@ export function TopTenRow({
 
                 {/* Poster Card in FRONT of the number (z-10) */}
                 <div className="nf-card-focus-child relative z-10 aspect-[2/3] w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-zinc-800 shadow-lg transition duration-200 ease-out group-hover:-translate-y-1 group-hover:border-[var(--accent)]/60 group-hover:shadow-[0_16px_32px_-12px_var(--accent-glow)]">
-                  {posterUrl ? (
-                    <Image
-                      src={posterUrl}
-                      alt={`#${rank} ${title}`}
-                      fill
-                      draggable={false}
-                      sizes="(max-width: 640px) 140px, 168px"
-                      className="object-cover transition duration-500 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-zinc-400">
-                      {type === "tv" ? (
-                        <Tv className="h-8 w-8" />
-                      ) : (
-                        <Film className="h-8 w-8" />
-                      )}
-                    </div>
-                  )}
+                  <ImageWithFallback
+                    src={posterUrl}
+                    alt={`#${rank} ${title}`}
+                    fill
+                    draggable={false}
+                    sizes="(max-width: 640px) 140px, 168px"
+                    className="object-cover transition duration-500 group-hover:scale-105"
+                    fallback={
+                      <div className="flex h-full w-full items-center justify-center text-zinc-400">
+                        {type === "tv" ? (
+                          <Tv className="h-8 w-8" />
+                        ) : (
+                          <Film className="h-8 w-8" />
+                        )}
+                      </div>
+                    }
+                  />
 
                   {rating && (
                     <span className="pointer-events-none absolute right-2.5 top-2.5 flex items-center gap-1 rounded-lg bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-amber-400 backdrop-blur-md">
@@ -202,7 +201,7 @@ export function TopTenRow({
               {/* Title & Metadata Footer (clear of rank numeral) */}
               <div
                 className={`mt-2.5 ${
-                  isTen ? "pl-14 sm:pl-[72px]" : "pl-8 sm:pl-10"
+                  isTen ? "pl-14 sm:pl-[72px]" : "pl-10 sm:pl-[52px]"
                 }`}
               >
                 <p className="line-clamp-1 text-xs font-semibold text-[var(--text-primary)] transition group-hover:text-[var(--accent)] sm:text-sm">

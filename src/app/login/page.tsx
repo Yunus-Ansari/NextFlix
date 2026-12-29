@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2, Lock, LogIn, Mail } from "lucide-react";
+import { AuthReasonNotice } from "@/components/AuthReasonNotice";
 import { AuthShell } from "@/components/AuthShell";
+import { AuthSwitchLink } from "@/components/AuthSwitchLink";
 import { useAuth } from "@/components/AuthProvider";
 import { Navbar } from "@/components/Navbar";
 import { triggerNavigationLoader } from "@/components/NavigationProgress";
+import { getReturnUrlFromLocation } from "@/lib/returnUrl";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -38,7 +40,8 @@ export default function LoginPage() {
 
       setUser(data.user);
       triggerNavigationLoader();
-      router.push("/");
+      // Replace, so Back doesn't return to the login form
+      router.replace(getReturnUrlFromLocation());
     } catch {
       setError("Network error while signing in.");
     } finally {
@@ -54,6 +57,8 @@ export default function LoginPage() {
         title="Welcome back"
         subtitle="Sign in to access your watch history and profile"
       >
+        <AuthReasonNotice />
+
         {error && (
           <div className="mb-4 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-400">
             {error}
@@ -130,12 +135,7 @@ export default function LoginPage() {
 
         <p className="mt-5 text-center text-sm text-[var(--text-muted)] sm:mt-6 lg:text-left">
           New to NextFlix?{" "}
-          <Link
-            href="/signup"
-            className="font-semibold text-[var(--accent)] hover:underline"
-          >
-            Create a free account
-          </Link>
+          <AuthSwitchLink to="/signup">Create a free account</AuthSwitchLink>
         </p>
       </AuthShell>
     </div>

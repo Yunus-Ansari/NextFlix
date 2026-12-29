@@ -127,6 +127,8 @@ export interface TvDetails {
   status: string;
   last_episode_to_air?: {
     air_date?: string;
+    season_number?: number;
+    episode_number?: number;
   } | null;
   next_episode_to_air?: {
     air_date?: string;

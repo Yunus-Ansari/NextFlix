@@ -212,7 +212,7 @@ export function MobileBottomNav() {
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
-            const classes = `flex h-[46px] flex-col items-center justify-center px-1 text-[10px] font-semibold transition-colors duration-300 active:scale-95 ${
+            const classes = `flex h-[50px] flex-col items-center justify-center px-1 text-[10px] font-semibold transition-colors duration-300 active:scale-95 ${
               compact ? "rounded-full" : "rounded-2xl"
             } ${
               tab.active

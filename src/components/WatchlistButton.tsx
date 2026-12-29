@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Bookmark, Check, Loader2, Plus } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { triggerNavigationLoader } from "@/components/NavigationProgress";
 import { clearBecauseYouWatchedCache } from "@/hooks/useBecauseYouWatched";
+import { withReturnUrl } from "@/lib/returnUrl";
 
 interface WatchlistButtonProps {
   tmdbId: number;
@@ -32,9 +34,11 @@ export function WatchlistButton({
   variant = "pill",
 }: WatchlistButtonProps) {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [saved, setSaved] = useState(Boolean(initialSaved));
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [redirecting, startRedirect] = useTransition();
+  const busy = saving || redirecting;
 
   // Sync with parent initialSaved when slide changes
   useEffect(() => {
@@ -68,15 +72,25 @@ export function WatchlistButton({
     e.preventDefault();
     e.stopPropagation();
 
+    // Don't send a signed-in visitor to the login page while their session is still loading
+    if (authLoading || busy) return;
     if (!user) {
-      router.push("/login");
+      const loginUrl = withReturnUrl(
+        "/login",
+        `${window.location.pathname}${window.location.search}`
+      );
+      triggerNavigationLoader();
+      startRedirect(() => {
+        router.push(
+          `${loginUrl}${loginUrl.includes("?") ? "&" : "?"}reason=watchlist`
+        );
+      });
       return;
     }
-    if (busy) return;
 
     const nextOptimistic = !saved;
     setSaved(nextOptimistic);
-    setBusy(true);
+    setSaving(true);
 
     try {
       const res = await fetch("/api/watchlist", {
@@ -103,7 +117,7 @@ export function WatchlistButton({
     } catch {
       setSaved(!nextOptimistic);
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   }
 

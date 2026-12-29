@@ -56,6 +56,8 @@ img{display:block;border:0;max-width:100%}
 .tv-poster-box{position:relative;width:100%;padding-bottom:148%;background:#1e1e2b;overflow:hidden}
 .tv-poster-box img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
 .tv-poster-empty{position:absolute;top:42%;left:8px;right:8px;text-align:center;font-size:12px;color:#94a3b8}
+.tv-poster-box img+.tv-poster-empty,.tv-poster-box img.tv-img-failed{display:none}
+.tv-poster-box img.tv-img-failed+.tv-poster-empty{display:block}
 .tv-badge{position:absolute;top:6px;right:6px;background:#000000;background:rgba(0,0,0,0.82);color:#fbbf24;font-size:11px;font-weight:bold;padding:2px 6px;border-radius:4px}
 .tv-type{position:absolute;top:6px;left:6px;background:#000000;background:rgba(0,0,0,0.82);color:#e2e8f0;font-size:10px;font-weight:bold;text-transform:uppercase;padding:2px 6px;border-radius:4px}
 .tv-card-body{padding:8px 9px}
@@ -238,6 +240,16 @@ export interface TvCardData {
   href?: string;
 }
 
+/** Poster box contents: the image, with the title taking its place if there is none or it fails to load. */
+export function renderTvPoster(url: string | null, title: string): string {
+  const label = escHtml(title);
+  return (
+    (url
+      ? `<img src="${escHtml(url)}" alt="${label}" onerror="this.className='tv-img-failed'" />`
+      : "") + `<div class="tv-poster-empty">${label}</div>`
+  );
+}
+
 export function renderTvCard(item: TvCardData, autofocus = false): string {
   const thumb = getTmdbImageUrl(item.posterPath, "w185");
   const href =
@@ -256,9 +268,7 @@ export function renderTvCard(item: TvCardData, autofocus = false): string {
     `<div class="tv-grid-item">` +
     `<a class="tv-card" href="${escHtml(href)}"${autofocus ? ' data-tv-autofocus="true"' : ""}>` +
     `<div class="tv-poster-box">` +
-    (thumb
-      ? `<img src="${escHtml(thumb)}" alt="${escHtml(item.title)}" />`
-      : `<div class="tv-poster-empty">${escHtml(item.title)}</div>`) +
+    renderTvPoster(thumb, item.title) +
     `<span class="tv-type">${typeLabel}</span>` +
     ratingBadge +
     `</div>` +

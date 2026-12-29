@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { ImageWithFallback } from "@/components/ImageWithFallback";
 import Link from "next/link";
 import {
   ChevronLeft,
@@ -64,7 +64,7 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
         <div className="flex shrink-0 items-center gap-2">
           <Link
             href="/history"
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            className="flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
           >
             <History className="h-3.5 w-3.5 text-[var(--accent)]" />
             <span className="sm:hidden">History</span>
@@ -77,7 +77,7 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
               onClick={() => scrollByDirection(-1)}
               disabled={!canScrollLeft}
               aria-label="Scroll Continue Watching left"
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
+              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -86,7 +86,7 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
               onClick={() => scrollByDirection(1)}
               disabled={!canScrollRight}
               aria-label="Scroll Continue Watching right"
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
+              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-default disabled:opacity-30"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -159,24 +159,23 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
               className="nf-focus-group group relative flex w-[228px] shrink-0 flex-col focus-visible:z-20 focus-visible:outline-none sm:w-[272px]"
             >
               <div className="nf-card-focus-child relative aspect-video w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-zinc-900 shadow-lg transition duration-200 ease-out group-hover:-translate-y-1 group-hover:border-[var(--accent)]/60 group-hover:shadow-[0_16px_32px_-12px_var(--accent-glow)]">
-                {imageUrl ? (
-                  <Image
-                    src={imageUrl}
-                    alt={item.title}
-                    fill
-                    draggable={false}
-                    sizes="(max-width: 640px) 228px, 272px"
-                    className="object-cover transition duration-500 group-hover:scale-105"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-zinc-500">
-                    {isTv ? (
-                      <Tv className="h-8 w-8" />
-                    ) : (
-                      <Film className="h-8 w-8" />
-                    )}
-                  </div>
-                )}
+                <ImageWithFallback
+                  src={imageUrl}
+                  alt={item.title}
+                  fill
+                  draggable={false}
+                  sizes="(max-width: 640px) 228px, 272px"
+                  className="object-cover transition duration-500 group-hover:scale-105"
+                  fallback={
+                    <div className="flex h-full w-full items-center justify-center text-zinc-500">
+                      {isTv ? (
+                        <Tv className="h-8 w-8" />
+                      ) : (
+                        <Film className="h-8 w-8" />
+                      )}
+                    </div>
+                  }
+                />
 
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
 

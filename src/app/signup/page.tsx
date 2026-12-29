@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2, Lock, Mail, User, UserPlus } from "lucide-react";
 import { AuthShell } from "@/components/AuthShell";
+import { AuthSwitchLink } from "@/components/AuthSwitchLink";
 import { useAuth } from "@/components/AuthProvider";
 import { Navbar } from "@/components/Navbar";
 import { triggerNavigationLoader } from "@/components/NavigationProgress";
+import { getReturnUrlFromLocation } from "@/lib/returnUrl";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -39,7 +40,8 @@ export default function SignupPage() {
 
       setUser(data.user);
       triggerNavigationLoader();
-      router.push("/");
+      // Replace, so Back doesn't return to the signup form
+      router.replace(getReturnUrlFromLocation());
     } catch {
       setError("Network error while creating account.");
     } finally {
@@ -152,12 +154,7 @@ export default function SignupPage() {
 
         <p className="mt-5 text-center text-sm text-[var(--text-muted)] sm:mt-6 lg:text-left">
           Already have an account?{" "}
-          <Link
-            href="/login"
-            className="font-semibold text-[var(--accent)] hover:underline"
-          >
-            Sign in
-          </Link>
+          <AuthSwitchLink to="/login">Sign in</AuthSwitchLink>
         </p>
       </AuthShell>
     </div>

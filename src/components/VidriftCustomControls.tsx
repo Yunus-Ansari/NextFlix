@@ -9,7 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import Image from "next/image";
+import { ImageWithFallback } from "@/components/ImageWithFallback";
 import {
   ArrowLeft,
   Cast,
@@ -22,6 +22,7 @@ import {
   SkipForward,
   SlidersHorizontal,
   Subtitles,
+  Tv,
   Volume1,
   Volume2,
   VolumeX,
@@ -322,6 +323,14 @@ export function VidriftCustomControls({
   const volume = localVolume ?? state?.volume ?? 1;
   const muted = localMuted ?? state?.muted ?? false;
   const effectiveDuration = Math.max(duration || state?.duration || 0, 0);
+  // VidRift's own loading screen puts its status text and progress bar where our play
+  // controls sit, and they can't do anything yet, so they wait until there is a video.
+  const isVideoReady = state
+    ? state.duration > 0 || state.currentTime > 0
+    : currentTime > 0;
+  const whenReadyClass = isVideoReady
+    ? "opacity-100 transition-opacity delay-500 duration-300"
+    : "invisible opacity-0";
 
   // Drop optimistic pause override the moment VidRift confirms the matching state
   useEffect(() => {
@@ -1625,16 +1634,19 @@ export function VidriftCustomControls({
         {/* Up Next card (TV) */}
         {nextUpVisible && nextEpisode && onPlayNextEpisode && (
           <div className="pointer-events-auto absolute right-4 bottom-20 z-20 flex w-[264px] items-center gap-3 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-solid)]/95 p-2.5 shadow-2xl backdrop-blur-2xl sm:bottom-24 sm:w-[300px]">
-            {nextEpisode.still ? (
-              <Image
-                src={nextEpisode.still}
-                alt={nextEpisode.name || `Episode ${nextEpisode.episode}`}
-                width={96}
-                height={56}
-                unoptimized
-                className="h-14 w-24 shrink-0 rounded-xl object-cover"
-              />
-            ) : null}
+            <ImageWithFallback
+              src={nextEpisode.still}
+              alt={nextEpisode.name || `Episode ${nextEpisode.episode}`}
+              width={96}
+              height={56}
+              unoptimized
+              className="h-14 w-24 shrink-0 rounded-xl object-cover"
+              fallback={
+                <div className="flex h-14 w-24 shrink-0 items-center justify-center rounded-xl bg-zinc-800 text-zinc-500">
+                  <Tv className="h-5 w-5" />
+                </div>
+              }
+            />
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-text)]">
                 Up Next
@@ -1783,7 +1795,7 @@ export function VidriftCustomControls({
               aria-valuemax={Math.floor(effectiveDuration)}
               aria-valuenow={Math.floor(interpolatedTime)}
               tabIndex={0}
-              className="group relative flex h-5 w-full cursor-pointer touch-none items-center"
+              className={`group relative flex h-5 w-full cursor-pointer touch-none items-center ${whenReadyClass}`}
             >
               {hoverRatio !== null && effectiveDuration > 0 && (
                 <div
@@ -1812,7 +1824,9 @@ export function VidriftCustomControls({
             {/* Clean borderless control row */}
             <div className="mt-0.5 flex items-center justify-between gap-2 sm:mt-1">
               {/* Left */}
-              <div className="flex min-w-0 items-center gap-0 sm:gap-1">
+              <div
+                className={`flex min-w-0 items-center gap-0 sm:gap-1 ${whenReadyClass}`}
+              >
                 {!isMobileLayout && (
                   <>
                     <button

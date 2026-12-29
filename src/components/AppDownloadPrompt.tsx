@@ -19,7 +19,10 @@ const DISMISS_DURATION_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 const UPDATE_SNOOZE_PREFIX = "nextflix_app_update_snooze_";
 const UPDATE_SNOOZE_MS = 1000 * 60 * 60 * 24; // 24 hours
 
-const APK_DOWNLOAD_URL = "/downloads/NextFlix.apk";
+const APK_DOWNLOAD_URL =
+  "https://github.com/Yunus-Ansari/NextFlix/releases/latest/download/NextFlix.apk";
+// Installed Android apps block links to other sites, so their update has to come from this one
+const IN_APP_APK_URL = "/downloads/NextFlix.apk";
 const DESKTOP_DOWNLOAD_URL =
   process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL ||
   "https://github.com/Yunus-Ansari/NextFlix/releases/latest/download/NextFlix-Windows.exe";
@@ -196,7 +199,7 @@ export function AppDownloadPrompt() {
 
   if (promptState.kind === "update") {
     const isAndroidApp = promptState.appType === "android";
-    const updateUrl = isAndroidApp ? APK_DOWNLOAD_URL : DESKTOP_DOWNLOAD_URL;
+    const updateUrl = isAndroidApp ? IN_APP_APK_URL : DESKTOP_DOWNLOAD_URL;
 
     return (
       <div
@@ -225,7 +228,7 @@ export function AppDownloadPrompt() {
               type="button"
               onClick={dismissPrompt}
               aria-label="Dismiss update popup"
-              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -284,7 +287,7 @@ export function AppDownloadPrompt() {
             <button
               type="button"
               onClick={dismissPrompt}
-              className="min-h-[40px] cursor-pointer rounded-xl px-4 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+              className="min-h-11 cursor-pointer rounded-xl px-4 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
             >
               Later
             </button>
@@ -324,7 +327,7 @@ export function AppDownloadPrompt() {
             type="button"
             onClick={dismissPrompt}
             aria-label="Dismiss download popup"
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -361,7 +364,6 @@ export function AppDownloadPrompt() {
             <>
               <a
                 href={APK_DOWNLOAD_URL}
-                download="NextFlix.apk"
                 onClick={dismissPrompt}
                 className="flex min-h-[54px] w-full items-center justify-between gap-3 rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-bold text-white shadow-[0_10px_24px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] active:scale-[0.98]"
               >
@@ -408,7 +410,6 @@ export function AppDownloadPrompt() {
 
               <a
                 href={APK_DOWNLOAD_URL}
-                download="NextFlix.apk"
                 onClick={dismissPrompt}
                 className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-3 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] active:scale-[0.98]"
               >
@@ -429,7 +430,7 @@ export function AppDownloadPrompt() {
           <button
             type="button"
             onClick={dismissPrompt}
-            className="min-h-[36px] cursor-pointer px-4 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+            className="min-h-11 cursor-pointer px-4 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
           >
             Continue in browser
           </button>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import { ImageWithFallback } from "@/components/ImageWithFallback";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
@@ -43,7 +43,9 @@ export function SearchModal({
   const [query, setQuery] = useState("");
   const [type, setType] = useState<"all" | "movie" | "tv">("all");
   const [results, setResults] = useState<MediaItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  // The search the current results (or error) belong to; anything else is still loading
+  const [settledKey, setSettledKey] = useState("");
+  const [failed, setFailed] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [recentSearches, setRecentSearches] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
@@ -54,6 +56,10 @@ export function SearchModal({
       return [];
     }
   });
+
+  const trimmedQuery = query.trim();
+  const searchKey = trimmedQuery ? `${type}:${trimmedQuery}` : "";
+  const loading = searchKey !== "" && settledKey !== searchKey;
 
   // Lock background scroll and focus input while modal is open
   useBodyScrollLock(isOpen);
@@ -72,49 +78,54 @@ export function SearchModal({
 
   // Fetch instant search suggestions from TMDB via our proxy API
   useEffect(() => {
-    if (!isOpen) return;
-    const trimmed = query.trim();
-    if (!trimmed) return;
+    if (!isOpen || !loading) return;
 
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      setLoading(true);
       try {
         const params = new URLSearchParams({
-          query: trimmed,
+          query: trimmedQuery,
           type,
           page: "1",
         });
         const res = await fetch(`/api/tmdb/discover?${params.toString()}`, {
           signal: controller.signal,
         });
+        if (!res.ok) throw new Error(`Search failed (${res.status})`);
         const data = await res.json();
-        if (res.ok) {
-          setResults((data.results || []).slice(0, 10));
-          setActiveIndex(-1);
-        }
+        if (controller.signal.aborted) return;
+        setResults((data.results || []).slice(0, 10));
+        setFailed(false);
       } catch (err) {
-        if ((err as Error).name !== "AbortError") {
-          console.error("Search modal error:", err);
-        }
-      } finally {
-        setLoading(false);
+        if (controller.signal.aborted) return;
+        console.error("Search modal error:", err);
+        setResults([]);
+        setFailed(true);
       }
+      setActiveIndex(-1);
+      setSettledKey(searchKey);
     }, 250);
 
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, type, isOpen]);
+  }, [isOpen, loading, searchKey, trimmedQuery, type]);
 
   function handleQueryChange(nextValue: string) {
     setQuery(nextValue);
     if (!nextValue.trim()) {
       setResults([]);
-      setLoading(false);
+      setSettledKey("");
       setActiveIndex(-1);
     }
+  }
+
+  function handleTypeChange(nextType: "all" | "movie" | "tv") {
+    if (nextType === type) return;
+    setType(nextType);
+    setResults([]);
+    setActiveIndex(-1);
   }
 
   function saveRecentQuery(term: string) {
@@ -193,7 +204,7 @@ export function SearchModal({
       e.preventDefault();
       if (activeIndex >= 0 && results[activeIndex]) {
         openMediaItem(results[activeIndex]);
-      } else if (results.length > 0) {
+      } else if (loading || results.length > 0) {
         handleViewAllResults();
       }
     }
@@ -232,7 +243,7 @@ export function SearchModal({
             onChange={(e) => handleQueryChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Search movies or TV series..."
-            className="w-full bg-transparent text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
+            className="w-full min-w-0 bg-transparent text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
           />
 
           {loading && (
@@ -247,7 +258,7 @@ export function SearchModal({
                 inputRef.current?.focus();
               }}
               aria-label="Clear search text"
-              className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-lg p-2 text-[var(--text-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg p-2 text-[var(--text-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
             >
               <X className="h-5 w-5" />
             </button>
@@ -256,7 +267,7 @@ export function SearchModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] cursor-pointer rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+            className="min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
           >
             ESC
           </button>
@@ -269,8 +280,8 @@ export function SearchModal({
               <button
                 key={option}
                 type="button"
-                onClick={() => setType(option)}
-                className={`min-h-[40px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+                onClick={() => handleTypeChange(option)}
+                className={`min-h-11 cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition sm:text-sm ${
                   type === option
                     ? "bg-[var(--accent)] text-white"
                     : "text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
@@ -302,12 +313,12 @@ export function SearchModal({
                   {recentSearches.map((term) => (
                     <div
                       key={term}
-                      className="flex items-center justify-between rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] transition hover:bg-[var(--bg-elevated)]"
+                      className="flex items-center justify-between rounded-xl pl-3 text-sm text-[var(--text-primary)] transition hover:bg-[var(--bg-elevated)]"
                     >
                       <button
                         type="button"
                         onClick={() => handleQueryChange(term)}
-                        className="flex flex-1 cursor-pointer items-center gap-2.5 text-left"
+                        className="flex min-h-11 flex-1 cursor-pointer items-center gap-2.5 text-left"
                       >
                         <Clock className="h-4 w-4 text-[var(--text-muted)]" />
                         <span>{term}</span>
@@ -316,7 +327,7 @@ export function SearchModal({
                         type="button"
                         onClick={() => removeRecentQuery(term)}
                         aria-label={`Remove ${term}`}
-                        className="cursor-pointer rounded-md p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                        className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -330,9 +341,35 @@ export function SearchModal({
               </div>
             )
           ) : loading && results.length === 0 ? (
-            <div className="flex items-center justify-center gap-2 py-12 text-sm text-[var(--text-muted)]">
-              <Loader2 className="h-4 w-4 animate-spin text-[var(--accent)]" />
-              Searching TMDB...
+            <div role="status" className="space-y-1">
+              <span className="sr-only">Searching...</span>
+              {Array.from({ length: 5 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  aria-hidden="true"
+                  className="flex animate-pulse items-center gap-3.5 p-2.5"
+                >
+                  <div className="h-16 w-11 shrink-0 rounded-lg bg-[var(--bg-elevated)]" />
+                  <div className="flex-1 space-y-2.5">
+                    <div className="h-3.5 w-2/5 rounded-full bg-[var(--bg-elevated)]" />
+                    <div className="h-3 w-3/5 rounded-full bg-[var(--bg-elevated)]" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : failed && !loading ? (
+            <div
+              role="alert"
+              className="flex flex-col items-center gap-3 py-12 text-center text-sm text-[var(--text-muted)]"
+            >
+              Search isn&apos;t responding right now.
+              <button
+                type="button"
+                onClick={() => setSettledKey("")}
+                className="min-h-11 cursor-pointer rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)]"
+              >
+                Try again
+              </button>
             </div>
           ) : results.length === 0 ? (
             <div className="py-12 text-center text-sm text-[var(--text-muted)]">
@@ -360,23 +397,22 @@ export function SearchModal({
                     }`}
                   >
                     <div className="relative h-16 w-11 shrink-0 overflow-hidden rounded-lg bg-zinc-800">
-                      {posterUrl ? (
-                        <Image
-                          src={posterUrl}
-                          alt={title}
-                          fill
-                          sizes="44px"
-                          className="object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-zinc-500">
-                          {itemType === "tv" ? (
-                            <Tv className="h-4 w-4" />
-                          ) : (
-                            <Film className="h-4 w-4" />
-                          )}
-                        </div>
-                      )}
+                      <ImageWithFallback
+                        src={posterUrl}
+                        alt={title}
+                        fill
+                        sizes="44px"
+                        className="object-cover"
+                        fallback={
+                          <div className="flex h-full w-full items-center justify-center text-zinc-500">
+                            {itemType === "tv" ? (
+                              <Tv className="h-4 w-4" />
+                            ) : (
+                              <Film className="h-4 w-4" />
+                            )}
+                          </div>
+                        }
+                      />
                     </div>
 
                     <div className="min-w-0 flex-1">
@@ -421,7 +457,7 @@ export function SearchModal({
               <button
                 type="button"
                 onClick={handleViewAllResults}
-                className="mt-1 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 py-2.5 text-xs font-semibold text-[var(--accent)] transition hover:bg-[var(--bg-elevated)]"
+                className="mt-1 flex w-full cursor-pointer items-center justify-center min-h-11 gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 py-2.5 text-xs font-semibold text-[var(--accent)] transition hover:bg-[var(--bg-elevated)]"
               >
                 <Search className="h-3.5 w-3.5" />
                 See all results for “{query.trim()}”

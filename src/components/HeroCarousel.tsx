@@ -1,15 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import { ImageWithFallback } from "@/components/ImageWithFallback";
 import Link from "next/link";
 import {
   ChevronRight,
   Info,
   Loader2,
+  Film,
   Play,
   Sparkles,
   Star,
+  Tv,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -421,16 +423,14 @@ export function HeroCarousel({
                     : "transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
                 } ${isFront ? "pointer-events-auto" : "pointer-events-none"}`}
               >
-                {cardImage && (
-                  <Image
-                    src={cardImage}
-                    alt={info.title}
-                    fill
-                    priority={idx === 0}
-                    sizes="90vw"
-                    className="object-cover object-top"
-                  />
-                )}
+                <ImageWithFallback
+                  src={cardImage}
+                  alt={info.title}
+                  fill
+                  priority={idx === 0}
+                  sizes="90vw"
+                  className="object-cover object-top"
+                />
 
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-transparent" />
 
@@ -504,7 +504,7 @@ export function HeroCarousel({
 
         {/* Deck Pagination Dots */}
         {count > 1 && (
-          <div className="mt-3 flex items-center justify-center gap-1.5">
+          <div className="-mb-3 flex items-center justify-center">
             {slides.map((slide, idx) => {
               const active = idx === safeMobileIndex;
               return (
@@ -513,12 +513,17 @@ export function HeroCarousel({
                   type="button"
                   onClick={() => setMobileIndex(idx)}
                   aria-label={`Show card ${idx + 1}`}
-                  className={`h-1.5 cursor-pointer rounded-full transition-all ${
-                    active
-                      ? "w-5 bg-[var(--accent)]"
-                      : "w-1.5 bg-[var(--text-muted)]/40"
-                  }`}
-                />
+                  aria-current={active}
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center"
+                >
+                  <span
+                    className={`h-1.5 w-8 rounded-full transition-colors ${
+                      active
+                        ? "bg-[var(--accent)]"
+                        : "bg-[var(--text-muted)]/40"
+                    }`}
+                  />
+                </button>
               );
             })}
           </div>
@@ -532,22 +537,20 @@ export function HeroCarousel({
         onMouseLeave={() => setPaused(false)}
         className="relative hidden h-[480px] overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-zinc-900 shadow-2xl sm:flex sm:flex-col md:h-[70vh] md:max-h-[640px] md:min-h-[480px]"
       >
-        {desktopBackdrop && (
-          <Image
-            src={desktopBackdrop}
-            alt={desktopInfo.title}
-            fill
-            priority
-            sizes="100vw"
-            className={`object-cover object-center transition duration-700 ${
-              loading
-                ? "scale-[1.01] opacity-50"
-                : isTrailerVisible
-                ? "opacity-0"
-                : "opacity-100"
-            }`}
-          />
-        )}
+        <ImageWithFallback
+          src={desktopBackdrop}
+          alt={desktopInfo.title}
+          fill
+          priority
+          sizes="100vw"
+          className={`object-cover object-center transition duration-700 ${
+            loading
+              ? "scale-[1.01] opacity-50"
+              : isTrailerVisible
+              ? "opacity-0"
+              : "opacity-100"
+          }`}
+        />
 
         {/* Lazy Muted YouTube Backdrop Preview (upper-biased 16:9 framing avoids cutting faces at top) */}
         {activeTrailerKey && (
@@ -610,7 +613,7 @@ export function HeroCarousel({
             onClick={handleToggleMute}
             aria-label={trailerMuted ? "Unmute trailer" : "Mute trailer"}
             title={trailerMuted ? "Unmute trailer" : "Mute trailer"}
-            className="nf-focus-ring absolute right-5 top-5 z-20 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/60 text-white backdrop-blur-md transition hover:scale-105 hover:border-white/60 hover:bg-black/80"
+            className="nf-focus-ring absolute right-5 top-5 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/60 text-white backdrop-blur-md transition hover:scale-105 hover:border-white/60 hover:bg-black/80"
           >
             {trailerMuted ? (
               <VolumeX className="h-4 w-4" />
@@ -747,21 +750,28 @@ export function HeroCarousel({
                         setDesktopIndex(idx);
                       }}
                       aria-label={`Select ${slideInfo.title}`}
-                      className={`nf-focus-ring relative h-10 w-16 shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 transition focus-visible:z-20 focus-visible:scale-110 focus-visible:border-white focus-visible:opacity-100 sm:h-11 sm:w-18 ${
+                      className={`nf-focus-ring relative h-11 w-18 shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 transition focus-visible:z-20 focus-visible:scale-110 focus-visible:border-white focus-visible:opacity-100 ${
                         active
                           ? "scale-105 border-white shadow-lg"
                           : "border-white/25 opacity-65 hover:border-white/70 hover:opacity-100"
                       }`}
                     >
-                      {thumb && (
-                        <Image
-                          src={thumb}
-                          alt={slideInfo.title}
-                          fill
-                          sizes="72px"
-                          className="object-cover"
-                        />
-                      )}
+                      <ImageWithFallback
+                        src={thumb}
+                        alt={slideInfo.title}
+                        fill
+                        sizes="72px"
+                        className="object-cover"
+                        fallback={
+                          <span className="flex h-full w-full items-center justify-center bg-zinc-800 text-zinc-400">
+                            {slideInfo.type === "tv" ? (
+                              <Tv className="h-4 w-4" />
+                            ) : (
+                              <Film className="h-4 w-4" />
+                            )}
+                          </span>
+                        }
+                      />
                     </button>
                   );
                 })}
@@ -773,7 +783,7 @@ export function HeroCarousel({
                     setDesktopIndex((prev) => (prev + 1) % count);
                   }}
                   aria-label="Next featured title"
-                  className="nf-focus-ring relative flex h-10 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/20 bg-black/50 text-white backdrop-blur-md transition hover:border-white/60 hover:bg-black/75 focus-visible:z-20 focus-visible:scale-110 focus-visible:border-white focus-visible:bg-black/80 sm:h-11"
+                  className="nf-focus-ring relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/20 bg-black/50 text-white backdrop-blur-md transition hover:border-white/60 hover:bg-black/75 focus-visible:z-20 focus-visible:scale-110 focus-visible:border-white focus-visible:bg-black/80"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
