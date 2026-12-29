@@ -27,8 +27,11 @@ const DESKTOP_DOWNLOAD_URL =
   process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL ||
   "https://github.com/Yunus-Ansari/NextFlix/releases/latest/download/NextFlix-Windows.exe";
 
-const LATEST_ANDROID_VERSION =
-  process.env.NEXT_PUBLIC_LATEST_ANDROID_VERSION || "1.1.0";
+// These describe public/downloads/NextFlix.apk, so change them together with that file
+const LATEST_ANDROID_VERSION = "1.2.0";
+const ANDROID_APK_SIZE = "2.7 MB";
+// Older versions were signed with a different key, so Android won't update them in place
+const FIRST_UPDATABLE_ANDROID_VERSION = "1.2.0";
 const LATEST_DESKTOP_VERSION =
   process.env.NEXT_PUBLIC_LATEST_DESKTOP_VERSION || "1.0.0";
 
@@ -200,6 +203,12 @@ export function AppDownloadPrompt() {
   if (promptState.kind === "update") {
     const isAndroidApp = promptState.appType === "android";
     const updateUrl = isAndroidApp ? IN_APP_APK_URL : DESKTOP_DOWNLOAD_URL;
+    const needsReinstall =
+      isAndroidApp &&
+      compareVersions(
+        promptState.installedVersion,
+        FIRST_UPDATABLE_ANDROID_VERSION
+      ) < 0;
 
     return (
       <div
@@ -210,7 +219,7 @@ export function AppDownloadPrompt() {
         aria-label="Update NextFlix App"
       >
         <div
-          className="nf-glass relative w-full max-w-md overflow-hidden rounded-[28px] bg-[var(--bg-surface-solid)] p-6 shadow-2xl sm:p-8"
+          className="nf-glass relative w-full max-h-full max-w-md overflow-x-hidden overflow-y-auto overscroll-contain rounded-[28px] bg-[var(--bg-surface-solid)] p-6 shadow-2xl sm:p-8"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="pointer-events-none absolute -top-20 left-1/2 h-40 w-72 -translate-x-1/2 rounded-full bg-[var(--accent-soft)] blur-3xl" />
@@ -242,7 +251,7 @@ export function AppDownloadPrompt() {
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
               {isAndroidApp
-                ? `You're on v${promptState.installedVersion}. Update to v${promptState.latestVersion} for automatic horizontal fullscreen rotation, vertical portrait exit, and status-bar fixes.`
+                ? `You're on v${promptState.installedVersion}. Download v${promptState.latestVersion} for the latest Android app improvements.`
                 : `You're on v${promptState.installedVersion}. Download v${promptState.latestVersion} for the latest Windows app improvements.`}
             </p>
 
@@ -256,6 +265,22 @@ export function AppDownloadPrompt() {
                 Native Fullscreen
               </span>
             </div>
+
+            {needsReinstall && (
+              <div className="mt-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-sm leading-relaxed text-[var(--text-muted)]">
+                <p className="font-semibold text-[var(--text-primary)]">
+                  This update needs a fresh install
+                </p>
+                <ol className="mt-1.5 list-decimal space-y-1 pl-5">
+                  <li>Download the new APK below.</li>
+                  <li>Uninstall this app.</li>
+                  <li>Open the downloaded file to install it.</li>
+                </ol>
+                <p className="mt-1.5">
+                  Sign in again and your history and watchlist will be there.
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="relative z-10 mt-6 flex flex-col gap-3">
@@ -275,12 +300,12 @@ export function AppDownloadPrompt() {
                 )}
                 <span>
                   {isAndroidApp
-                    ? `Update APK to v${promptState.latestVersion}`
+                    ? `Download APK v${promptState.latestVersion}`
                     : `Download Windows v${promptState.latestVersion}`}
                 </span>
               </span>
               <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold">
-                {isAndroidApp ? "3.5 MB" : ".exe"}
+                {isAndroidApp ? ANDROID_APK_SIZE : ".exe"}
               </span>
             </a>
 
@@ -308,7 +333,7 @@ export function AppDownloadPrompt() {
       aria-label="Download NextFlix App"
     >
       <div
-        className="nf-glass relative w-full max-w-md overflow-hidden rounded-[28px] bg-[var(--bg-surface-solid)] p-6 shadow-2xl sm:p-8"
+        className="nf-glass relative w-full max-h-full max-w-md overflow-x-hidden overflow-y-auto overscroll-contain rounded-[28px] bg-[var(--bg-surface-solid)] p-6 shadow-2xl sm:p-8"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="pointer-events-none absolute -top-20 left-1/2 h-40 w-72 -translate-x-1/2 rounded-full bg-[var(--accent-soft)] blur-3xl" />
@@ -369,10 +394,10 @@ export function AppDownloadPrompt() {
               >
                 <span className="flex items-center gap-2.5">
                   <Smartphone className="h-4 w-4 shrink-0" />
-                  <span>Download Android APK</span>
+                  <span>Download APK</span>
                 </span>
-                <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold">
-                  3.5 MB
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold">
+                  v{LATEST_ANDROID_VERSION} · {ANDROID_APK_SIZE}
                 </span>
               </a>
 
@@ -418,11 +443,16 @@ export function AppDownloadPrompt() {
                   <span>Download Android APK</span>
                 </span>
                 <span className="text-[11px] text-[var(--text-muted)]">
-                  3.5 MB
+                  v{LATEST_ANDROID_VERSION} · {ANDROID_APK_SIZE}
                 </span>
               </a>
             </>
           )}
+
+          <p className="text-center text-xs leading-relaxed text-[var(--text-muted)]">
+            Have an Android app older than v{FIRST_UPDATABLE_ANDROID_VERSION}?
+            Uninstall it before installing this one.
+          </p>
         </div>
 
         {/* Footer Dismiss Link */}
