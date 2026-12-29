@@ -87,9 +87,9 @@ class MainActivity : AppCompatActivity() {
             setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = false
             val appVersion = try {
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "1.1.0"
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "1.2.0"
             } catch (_: Exception) {
-                "1.1.0"
+                "1.2.0"
             }
             userAgentString = "$userAgentString NextFlixAndroid/$appVersion"
         }
