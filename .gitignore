@@ -27,6 +27,11 @@ yarn-error.log*
 /android-app/build/
 /android-app/app/build/
 /android-app/local.properties
+
+# Android signing keys (the real one is kept outside the project)
+*.jks
+*.keystore
+keystore.properties
 /desktop-app/node_modules/
 /desktop-app/dist/
 

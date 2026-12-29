@@ -6,7 +6,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val keystorePropsFile = rootProject.file("keystore.properties")
+// The release key lives outside the project, because the repo is public.
+// Without it, release builds come out unsigned and can't be installed.
+val keystorePropsFile = File(System.getProperty("user.home"), "NextFlix-signing/keystore.properties")
 val keystoreProps = Properties()
 if (keystorePropsFile.exists()) {
     FileInputStream(keystorePropsFile).use { keystoreProps.load(it) }
@@ -29,7 +31,7 @@ android {
     signingConfigs {
         if (keystorePropsFile.exists()) {
             create("release") {
-                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storeFile = keystorePropsFile.resolveSibling(keystoreProps.getProperty("storeFile"))
                 storePassword = keystoreProps.getProperty("storePassword")
                 keyAlias = keystoreProps.getProperty("keyAlias")
                 keyPassword = keystoreProps.getProperty("keyPassword")
