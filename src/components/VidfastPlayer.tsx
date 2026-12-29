@@ -35,6 +35,7 @@ import { clearBecauseYouWatchedCache } from "@/hooks/useBecauseYouWatched";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   applyPlayerThemeParams,
+  applyStartTimeParam,
   applyVidRiftEmbedParams,
   getVidRiftOrigin,
   isVidRiftOrigin,
@@ -156,10 +157,12 @@ function readMessageSignals(rawData: unknown): {
     eventName === "loadeddata" ||
     eventName === "sourceused" ||
     eventName === "media_data" ||
+    // The player is healthy and only waiting for the viewer to press play
+    eventName === "autoplayblocked" ||
     (eventName === "playerstatus" && obj.playing === true);
 
   const isFatalError =
-    eventName === "error" ||
+    (eventName === "error" && (nested?.fatal ?? obj.fatal) !== false) ||
     eventName === "wont-play" ||
     code.startsWith("player_status_") ||
     (obj.ok === false && code !== "" && code !== "fullscreen_blocked");
@@ -272,19 +275,19 @@ function readPlaybackProgress(
   return { progressSeconds, durationSeconds, shouldFlush };
 }
 
-function appendStartAtParam(url: string, startAt?: number): string {
-  if (!startAt || !Number.isFinite(startAt) || startAt < 10) return url;
-  try {
-    const parsed = new URL(url);
-    parsed.searchParams.set("startAt", String(Math.floor(startAt)));
-    return parsed.toString();
-  } catch {
-    return url;
-  }
-}
-
 const PROGRESS_SAVE_INTERVAL_MS = 25000;
 const PROGRESS_MIN_DELTA_SEC = 5;
+/** Positions below this are treated as "from the start" when a player reloads */
+const RESUME_MIN_SEC = 5;
+
+/**
+ * While a player is still seeking to its resume point it reports positions near 0.
+ * Ignore those so they don't overwrite the saved position, but accept playback again
+ * after a minute in case the viewer chose to restart or the source can't resume.
+ */
+function hasReachedResumePoint(position: number, target: number): boolean {
+  return position >= Math.min(target - 15, 60);
+}
 
 interface FullscreenDocument extends Document {
   webkitFullscreenElement?: Element | null;
@@ -369,11 +372,13 @@ interface VidfastPlayerProps {
   embedUrl: string;
   /** Optional list of alternative stream sources (e.g. VidFast + CineSrc) */
   sources?: StreamSourceOption[];
-  /** Optional callback fired before switching stream source */
-  onSourceChange?: (id: StreamSourceId) => void;
+  /** Fired before the iframe is rebuilt (source switch, reload, UI mode change) */
+  onBeforeReload?: () => void;
+  /** Change this to force a fresh iframe when the viewer picks an episode on the page */
+  playRequestId?: number;
   /** Optional metadata to save throttled playback progress to MongoDB */
   tracking?: PlayerTrackingMeta;
-  /** Optional resume timestamp in seconds (passed as ?startAt= on VidLink or vidrift:resume on VidRift) */
+  /** Resume time in seconds for the title/episode the page was opened on (read once on mount) */
   startAt?: number;
   /** Optional HTTPS poster/backdrop URL used on VidRift's loading screen */
   posterUrl?: string | null;
@@ -395,7 +400,8 @@ interface VidfastPlayerProps {
 export function VidfastPlayer({
   embedUrl,
   sources,
-  onSourceChange,
+  onBeforeReload,
+  playRequestId = 0,
   tracking,
   startAt,
   posterUrl,
@@ -420,8 +426,9 @@ export function VidfastPlayer({
   const hasPlaybackRef = useRef(false);
   const hasVidriftStateRef = useRef(false);
   const activeVidriftOriginRef = useRef<string>(getVidRiftOrigin());
-  const pendingResumeRef = useRef<number | null>(null);
-  const vidriftTimeRef = useRef<number>(0);
+  /** Resume point the current iframe has not reached yet (null once reached) */
+  const resumeTargetRef = useRef<number | null>(null);
+  const hasVidriftMessageRef = useRef(false);
   const vidriftNoticeIdRef = useRef<number>(0);
   const vidriftNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
@@ -445,9 +452,32 @@ export function VidfastPlayer({
       prevTrackingKeyRef.current = trackingKey;
       latestProgressRef.current = null;
       lastSavedRef.current = null;
-      vidriftTimeRef.current = 0;
+      resumeTargetRef.current = null;
     }
   });
+
+  // Where the next iframe should start. Dropped as soon as the title/episode changes.
+  const [resume, setResume] = useState<{ key: string; at?: number }>({
+    key: trackingKey,
+    at: startAt,
+  });
+  if (resume.key !== trackingKey) {
+    setResume({ key: trackingKey });
+  }
+  const resumeAt = resume.key === trackingKey ? resume.at : undefined;
+
+  /** Call before anything that rebuilds the iframe so playback continues where it was */
+  const prepareReload = useCallback(() => {
+    const position = latestProgressRef.current?.progress;
+    if (position !== undefined) {
+      setResume({
+        key: trackingKey,
+        at: position >= RESUME_MIN_SEC ? position : undefined,
+      });
+    }
+    onBeforeReload?.();
+  }, [onBeforeReload, trackingKey]);
+
   const { theme } = useTheme();
   const [reloadKey, setReloadKey] = useState(0);
   const [isTheater, setIsTheater] = useState(false);
@@ -570,23 +600,61 @@ export function VidfastPlayer({
         mobileSheets: useVidriftCustomUi ? undefined : "fullscreen",
         hide: useVidriftCustomUi ? VIDRIFT_ALL_HIDDEN_CONTROLS : undefined,
       })
-    : activeSource?.id === "vidora" ||
+    : activeSource?.id === "vidfast" ||
+        activeSource?.id === "vidora" ||
         activeSource?.id === "vidlink" ||
         activeSource?.id === "vidcore"
       ? applyPlayerThemeParams(
           rawActiveUrl,
           THEME_PLAYER_COLORS[theme],
-          activeSource.id === "vidcore" ? "theme-only" : "full"
+          activeSource.id === "vidcore" || activeSource.id === "vidfast"
+            ? "theme-only"
+            : "full"
         )
       : rawActiveUrl;
-  const activeUrl =
-    activeSource?.id === "vidlink"
-      ? appendStartAtParam(themedActiveUrl, startAt)
-      : themedActiveUrl;
+  const latestUrl = applyStartTimeParam(
+    themedActiveUrl,
+    activeSource?.id,
+    resumeAt
+  );
 
-  const frameKey = `${activeUrl}-${reloadKey}`;
+  // The iframe URL is frozen when a frame is created. Title, poster and resume time change
+  // when the embed moves to another episode by itself, and following them would reload the
+  // iframe on the old episode. Only these inputs may rebuild it:
+  const frameIdentity = [
+    rawActiveUrl,
+    playRequestId,
+    reloadKey,
+    isVidRiftActive && useVidriftCustomUi,
+  ].join("|");
+  const [frame, setFrame] = useState({
+    id: 0,
+    identity: frameIdentity,
+    theme,
+    url: latestUrl,
+    resumeAt,
+  });
+  const frameKey = String(frame.id);
   const [loadedFrameKey, setLoadedFrameKey] = useState<string | null>(null);
   const isIframeLoading = loadedFrameKey !== frameKey;
+  const [playingFrameKey, setPlayingFrameKey] = useState<string | null>(null);
+  // The saved theme is restored just after mount, so let theme changes through until
+  // playback starts. After that a new theme waits for the next reload.
+  const canApplyTheme =
+    playingFrameKey !== frameKey &&
+    frame.theme !== theme &&
+    frame.url !== latestUrl;
+  if (frame.identity !== frameIdentity || canApplyTheme) {
+    setFrame({
+      id: frame.id + 1,
+      identity: frameIdentity,
+      theme,
+      url: latestUrl,
+      resumeAt,
+    });
+  }
+  const activeUrl = frame.url;
+  const frameResumeAt = frame.resumeAt;
 
   // Reset per-frame playback/load flags and hide loading overlay after 4s fallback.
   // Also retry vidrift:get-state shortly after load in case the iframe attaches its listener after onLoad fires.
@@ -594,6 +662,8 @@ export function VidfastPlayer({
     hasLoadedRef.current = false;
     hasPlaybackRef.current = false;
     hasVidriftStateRef.current = false;
+    hasVidriftMessageRef.current = false;
+    resumeTargetRef.current = frameResumeAt ?? null;
     const timer = setTimeout(() => {
       setLoadedFrameKey(frameKey);
     }, 4000);
@@ -616,7 +686,7 @@ export function VidfastPlayer({
       if (retry1) clearTimeout(retry1);
       if (retry2) clearTimeout(retry2);
     };
-  }, [frameKey, isVidRiftActive, sendVidrift]);
+  }, [frameKey, frameResumeAt, isVidRiftActive, sendVidrift]);
 
   // Keep VidRift informed of fullscreen state and next-episode metadata
   useEffect(() => {
@@ -656,7 +726,7 @@ export function VidfastPlayer({
       );
 
       if (untried) {
-        onSourceChange?.(untried.id);
+        prepareReload();
         persistSkipped(updatedSkipped);
         if (sourcePreference !== "auto") {
           setSourcePreference(untried.id);
@@ -672,7 +742,7 @@ export function VidfastPlayer({
       if (options.allowWrap) {
         const currentIndex = sources.findIndex((s) => s.id === activeSource.id);
         const next = sources[(currentIndex + 1) % sources.length];
-        onSourceChange?.(next.id);
+        prepareReload();
         persistSkipped([activeSource.id]);
         if (sourcePreference !== "auto") {
           setSourcePreference(next.id);
@@ -687,8 +757,8 @@ export function VidfastPlayer({
     },
     [
       activeSource,
-      onSourceChange,
       persistSkipped,
+      prepareReload,
       skippedSources,
       sourcePreference,
       sources,
@@ -818,6 +888,17 @@ export function VidfastPlayer({
         const msg = event.data as Record<string, unknown>;
         const type = String(msg.type || "");
 
+        // The resume sent on load is lost if the player wasn't listening yet, so repeat it
+        // on its first message unless playback already got there
+        if (!hasVidriftMessageRef.current) {
+          hasVidriftMessageRef.current = true;
+          const target = resumeTargetRef.current;
+          const position = toFiniteNumber(msg.currentTime) ?? 0;
+          if (target !== null && !hasReachedResumePoint(position, target)) {
+            sendVidrift({ type: "vidrift:resume", currentTime: target });
+          }
+        }
+
         if (type === "vidrift:state") {
           hasVidriftStateRef.current = true;
           const nextState: VidriftState = {
@@ -878,7 +959,6 @@ export function VidfastPlayer({
             setVidriftDuration(nextState.duration);
           }
           if (nextState.currentTime >= 0) {
-            vidriftTimeRef.current = nextState.currentTime;
             setVidriftTime(nextState.currentTime);
             setVidriftTimeUpdatedAt(Date.now());
           }
@@ -895,7 +975,6 @@ export function VidfastPlayer({
           setVidriftState((prev) => (prev ? { ...prev, paused: true } : prev));
           const t = toFiniteNumber(msg.currentTime);
           if (t !== null && t >= 0) {
-            vidriftTimeRef.current = t;
             setVidriftTime(t);
             setVidriftTimeUpdatedAt(Date.now());
           }
@@ -906,7 +985,6 @@ export function VidfastPlayer({
           setVidriftState((prev) => (prev ? { ...prev, paused: false } : prev));
           const t = toFiniteNumber(msg.currentTime);
           if (t !== null && t >= 0) {
-            vidriftTimeRef.current = t;
             setVidriftTime(t);
             setVidriftTimeUpdatedAt(Date.now());
           }
@@ -917,7 +995,6 @@ export function VidfastPlayer({
           const t = toFiniteNumber(msg.currentTime);
           const d = toFiniteNumber(msg.duration);
           if (t !== null && t >= 0) {
-            vidriftTimeRef.current = t;
             setVidriftTime(t);
             setVidriftTimeUpdatedAt(Date.now());
           }
@@ -1030,6 +1107,7 @@ export function VidfastPlayer({
       const { isPlayback, isFatalError } = readMessageSignals(event.data);
       if (isPlayback) {
         hasPlaybackRef.current = true;
+        setPlayingFrameKey(frameKey);
       } else if (
         isFatalError &&
         sourcePreference === "auto" &&
@@ -1049,6 +1127,11 @@ export function VidfastPlayer({
           trackingRef.current?.episode
         );
       if (progressSeconds !== null) {
+        const target = resumeTargetRef.current;
+        if (target !== null) {
+          if (!hasReachedResumePoint(progressSeconds, target)) return;
+          resumeTargetRef.current = null;
+        }
         const knownDuration =
           durationSeconds ??
           latestProgressRef.current?.duration ??
@@ -1069,6 +1152,7 @@ export function VidfastPlayer({
   }, [
     advanceToNextSource,
     backHref,
+    frameKey,
     onExit,
     onNextEpisode,
     router,
@@ -1260,13 +1344,11 @@ export function VidfastPlayer({
 
   function handleSelectPreference(pref: SourcePreference) {
     setStatusMessage(null);
+    prepareReload();
     if (pref === "auto") {
       // Switching to Auto starts cleanly from the first healthy source (VidRift default)
       persistSkipped([]);
-      const firstId = sources?.[0]?.id ?? "vidrift";
-      onSourceChange?.(firstId);
     } else {
-      onSourceChange?.(pref);
       // Remove chosen source from skipped list if user picked it explicitly
       if (skippedSources.includes(pref)) {
         persistSkipped(skippedSources.filter((id) => id !== pref));
@@ -1287,10 +1369,13 @@ export function VidfastPlayer({
     isTheater || vidriftMobileFill || (sourceMenuOpen && isMobileView)
   );
 
+  function reloadCurrentSource() {
+    prepareReload();
+    setReloadKey((k) => k + 1);
+  }
+
   const toggleVidriftUiMode = useCallback(() => {
-    if (vidriftTimeRef.current >= 5) {
-      pendingResumeRef.current = vidriftTimeRef.current;
-    }
+    prepareReload();
     setVidriftNextUpVisible(false);
     setVidriftMobileFill(false);
     setUseVidriftCustomUi((prev) => {
@@ -1305,7 +1390,7 @@ export function VidfastPlayer({
       }
       return next;
     });
-  }, []);
+  }, [prepareReload]);
 
   useEffect(() => {
     if (!isTheater) return;
@@ -1561,7 +1646,7 @@ export function VidfastPlayer({
                     <button
                       type="button"
                       onClick={() => {
-                        setReloadKey((k) => k + 1);
+                        reloadCurrentSource();
                         setSourceMenuOpen(false);
                       }}
                       className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
@@ -1592,7 +1677,7 @@ export function VidfastPlayer({
             {(!sources || sources.length <= 1) && (
               <button
                 type="button"
-                onClick={() => setReloadKey((k) => k + 1)}
+                onClick={() => reloadCurrentSource()}
                 title="Reload player"
                 aria-label="Reload player"
                 className="flex h-10 w-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] sm:w-auto sm:px-3"
@@ -1832,15 +1917,11 @@ export function VidfastPlayer({
                       : null,
                   });
                 }
-                const resumeAt =
-                  pendingResumeRef.current ??
-                  (startAt && startAt >= 10 ? startAt : null);
-                if (resumeAt && resumeAt >= 5) {
+                if (frameResumeAt) {
                   sendVidrift({
                     type: "vidrift:resume",
-                    currentTime: resumeAt,
+                    currentTime: frameResumeAt,
                   });
-                  pendingResumeRef.current = null;
                 }
               }
             }}
@@ -1885,7 +1966,12 @@ export function VidfastPlayer({
               onSwitchToNativeUi={toggleVidriftUiMode}
               send={sendVidrift}
               onOptimisticSeek={(t) => {
-                vidriftTimeRef.current = t;
+                resumeTargetRef.current = null;
+                latestProgressRef.current = {
+                  progress: t,
+                  duration:
+                    latestProgressRef.current?.duration ?? vidriftDuration,
+                };
                 setVidriftTime(t);
                 setVidriftTimeUpdatedAt(Date.now());
               }}
@@ -2062,7 +2148,7 @@ export function VidfastPlayer({
               <button
                 type="button"
                 onClick={() => {
-                  setReloadKey((k) => k + 1);
+                  reloadCurrentSource();
                   setSourceMenuOpen(false);
                 }}
                 className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] active:scale-[0.99]"

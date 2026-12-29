@@ -87,6 +87,7 @@ export default async function TvWatchPage({
           initialEpisode={initialEpisode}
           initialSeasonDetails={initialSeasonDetails}
           startAt={startAt}
+          todayIso={todayIso}
           releaseDate={show.first_air_date}
           voteAverage={show.vote_average}
           metaText={`${firstYear} · ${seasonLabel}`}

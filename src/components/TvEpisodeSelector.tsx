@@ -9,6 +9,7 @@ import {
   getStreamSources,
   getTmdbImageUrl,
   getTvEmbedUrl,
+  isEpisodeAired,
   isVidRiftOrigin,
 } from "@/lib/media";
 import type { Genre, SeasonDetails, SeasonSummary } from "@/types/tmdb";
@@ -24,6 +25,7 @@ interface TvEpisodeSelectorProps {
   initialEpisode: number;
   initialSeasonDetails: SeasonDetails | null;
   startAt?: number;
+  todayIso: string;
   releaseDate?: string | null;
   voteAverage: number;
   metaText: string;
@@ -57,6 +59,8 @@ function extractEpisodeFromMessage(
 
   if (!payload || typeof payload !== "object") return null;
   const obj = payload as Record<string, unknown>;
+  // VidFast announces that a next episode exists; it has not switched to it
+  if (obj.type === "NEXT_EPISODE_AVAILABLE") return null;
   const nested =
     obj.data && typeof obj.data === "object"
       ? (obj.data as Record<string, unknown>)
@@ -119,6 +123,7 @@ export function TvEpisodeSelector({
   initialEpisode,
   initialSeasonDetails,
   startAt,
+  todayIso,
   releaseDate,
   voteAverage,
   metaText,
@@ -131,12 +136,17 @@ export function TvEpisodeSelector({
   const [displaySeason, setDisplaySeason] = useState(initialSeason);
   const [displayEpisode, setDisplayEpisode] = useState(initialEpisode);
   const [browsingSeason, setBrowsingSeason] = useState(initialSeason);
+  // Bumped on every pick made on this page, so re-picking the episode the iframe was
+  // originally opened on still reloads it after the embed moved on by itself.
+  const [playRequestId, setPlayRequestId] = useState(0);
 
   const displaySeasonRef = useRef(displaySeason);
+  const displayEpisodeRef = useRef(displayEpisode);
   const browsingSeasonRef = useRef(browsingSeason);
   useEffect(() => {
     displaySeasonRef.current = displaySeason;
-  }, [displaySeason]);
+    displayEpisodeRef.current = displayEpisode;
+  }, [displaySeason, displayEpisode]);
   useEffect(() => {
     browsingSeasonRef.current = browsingSeason;
   }, [browsingSeason]);
@@ -153,7 +163,9 @@ export function TvEpisodeSelector({
       const url = new URL(window.location.href);
       url.searchParams.set("s", String(season));
       url.searchParams.set("e", String(episode));
-      window.history.replaceState({}, "", url.toString());
+      // The resume time belonged to the previous episode
+      url.searchParams.delete("t");
+      window.history.replaceState(null, "", url.toString());
     }
   }, []);
 
@@ -185,6 +197,12 @@ export function TvEpisodeSelector({
       if (!parsed) return;
 
       const prevPlayingSeason = displaySeasonRef.current;
+      if (
+        parsed.season === prevPlayingSeason &&
+        parsed.episode === displayEpisodeRef.current
+      ) {
+        return;
+      }
       setDisplaySeason(parsed.season);
       setDisplayEpisode(parsed.episode);
       if (browsingSeasonRef.current === prevPlayingSeason) {
@@ -218,28 +236,86 @@ export function TvEpisodeSelector({
   });
 
   function handleEpisodeSelect(targetSeason: number, episodeNumber: number) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (targetSeason === displaySeason && episodeNumber === displayEpisode) {
+      return;
+    }
+    setPlayRequestId((id) => id + 1);
     setPlayerSeason(targetSeason);
     setPlayerEpisode(episodeNumber);
     setDisplaySeason(targetSeason);
     setDisplayEpisode(episodeNumber);
     setBrowsingSeason(targetSeason);
     syncUrl(targetSeason, episodeNumber);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   const currentEpisodeIndex = playingEpisodes.findIndex(
     (ep) => ep.episode_number === displayEpisode
   );
   const hasPrev = currentEpisodeIndex > 0;
-  const hasNext =
+  const isLastOfSeason =
     currentEpisodeIndex >= 0 &&
-    currentEpisodeIndex < playingEpisodes.length - 1;
-  const nextEpisodeObj = hasNext
-    ? playingEpisodes[currentEpisodeIndex + 1]
-    : null;
-  const nextEpisodeInfo = nextEpisodeObj
+    currentEpisodeIndex === playingEpisodes.length - 1;
+
+  // After a season finale, continue with the next regular season (specials never roll over)
+  const followingSeason =
+    isLastOfSeason && displaySeason > 0
+      ? seasons
+          .filter((s) => s.season_number > displaySeason && s.episode_count > 0)
+          .sort((a, b) => a.season_number - b.season_number)[0]?.season_number
+      : undefined;
+
+  const nextSeason = isLastOfSeason ? followingSeason : displaySeason;
+  const nextSeasonEpisodes =
+    nextSeason !== undefined ? (seasonCache[nextSeason]?.episodes ?? []) : [];
+  const nextCandidate = isLastOfSeason
+    ? nextSeasonEpisodes[0]
+    : currentEpisodeIndex >= 0
+      ? playingEpisodes[currentEpisodeIndex + 1]
+      : undefined;
+  const nextEpisodeObj =
+    nextCandidate &&
+    (isEpisodeAired(nextCandidate, nextSeasonEpisodes, todayIso) ||
+      // Older shows can lack every air date on TMDB; keep Next working inside the season
+      (!isLastOfSeason && playingEpisodes.every((ep) => !ep.air_date)))
+      ? nextCandidate
+      : null;
+  const hasNext = nextEpisodeObj !== null;
+
+  // Load whichever season is needed to work out the next episode
+  const missingSeason = !seasonCache[displaySeason]
+    ? displaySeason
+    : followingSeason !== undefined && !seasonCache[followingSeason]
+      ? followingSeason
+      : null;
+  useEffect(() => {
+    if (missingSeason === null) return;
+    let cancelled = false;
+    fetch(`/api/tmdb/tv/${tvId}/season/${missingSeason}`)
+      .then((res) =>
+        res.ok ? (res.json() as Promise<SeasonDetails>) : Promise.reject()
+      )
+      .then((data) => {
+        if (!cancelled) handleSeasonLoaded(missingSeason, data);
+      })
+      .catch(() => {
+        // Next Episode simply stays unavailable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [handleSeasonLoaded, missingSeason, tvId]);
+
+  function playNextEpisode() {
+    if (nextEpisodeObj && nextSeason !== undefined) {
+      handleEpisodeSelect(nextSeason, nextEpisodeObj.episode_number);
+    }
+  }
+
+  const nextEpisodeInfo =
+    nextEpisodeObj && nextSeason !== undefined
     ? {
-        season: displaySeason,
+        season: nextSeason,
         episode: nextEpisodeObj.episode_number,
         name: nextEpisodeObj.name,
         still: getTmdbImageUrl(nextEpisodeObj.still_path, "w300"),
@@ -269,20 +345,9 @@ export function TvEpisodeSelector({
           "w1280"
         )}
         nextEpisode={nextEpisodeInfo}
-        onNextEpisode={
-          nextEpisodeObj
-            ? () =>
-                handleEpisodeSelect(
-                  displaySeason,
-                  nextEpisodeObj.episode_number
-                )
-            : undefined
-        }
-        startAt={
-          displaySeason === initialSeason && displayEpisode === initialEpisode
-            ? startAt
-            : undefined
-        }
+        onNextEpisode={hasNext ? playNextEpisode : undefined}
+        startAt={startAt}
+        playRequestId={playRequestId}
         tracking={{
           tmdbId: tvId,
           mediaType: "tv",
@@ -293,7 +358,7 @@ export function TvEpisodeSelector({
           episode: displayEpisode,
           episodeTitle: activeEpisodeObj?.name,
         }}
-        onSourceChange={() => {
+        onBeforeReload={() => {
           setPlayerSeason(displaySeason);
           setPlayerEpisode(displayEpisode);
         }}
@@ -353,13 +418,7 @@ export function TvEpisodeSelector({
             playingEpisodes[currentEpisodeIndex - 1].episode_number
           )
         }
-        onNextEpisode={() =>
-          hasNext &&
-          handleEpisodeSelect(
-            displaySeason,
-            playingEpisodes[currentEpisodeIndex + 1].episode_number
-          )
-        }
+        onNextEpisode={playNextEpisode}
       />
     </div>
   );

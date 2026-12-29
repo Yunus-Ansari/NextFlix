@@ -1,6 +1,8 @@
 // Client-safe helpers for building VidRift, Vidfast, CineSrc, Vidora, VidLink & VidCore embed URLs and TMDB image URLs.
 // You can edit base URLs in .env if any domain ever changes.
 
+import type { Episode } from "@/types/tmdb";
+
 const VIDRIFT_BASE_URL =
   process.env.NEXT_PUBLIC_VIDRIFT_BASE_URL || "https://embed.vidrift.net";
 
@@ -11,8 +13,11 @@ const VIDRIFT_ENABLE_DOWNLOAD =
   process.env.NEXT_PUBLIC_VIDRIFT_DOWNLOAD === "1" ||
   process.env.NEXT_PUBLIC_VIDRIFT_DOWNLOAD === "true";
 
-const VIDFAST_BASE_URL =
-  process.env.NEXT_PUBLIC_VIDFAST_BASE_URL || "https://vidfast.vc";
+// VidFast serves its player from player.vidfast.vc; the bare domain is now its dashboard,
+// so older configs that still point there are moved over.
+const VIDFAST_BASE_URL = (
+  process.env.NEXT_PUBLIC_VIDFAST_BASE_URL || "https://player.vidfast.vc"
+).replace(/^https:\/\/vidfast\.vc\/?$/, "https://player.vidfast.vc");
 
 const CINESRC_BASE_URL =
   process.env.NEXT_PUBLIC_CINESRC_BASE_URL || "https://cinesrc.st";
@@ -247,22 +252,22 @@ export function applyVidRiftEmbedParams(
 
 /**
  * Builds the Vidfast iframe URL for a movie.
- * Example: https://vidfast.vc/movie/550
+ * Example: https://player.vidfast.vc/movie/550?autoPlay=true (autoplay is off by default)
  */
 export function getMovieEmbedUrl(tmdbId: number | string): string {
-  return `${VIDFAST_BASE_URL}/movie/${tmdbId}`;
+  return `${VIDFAST_BASE_URL}/movie/${tmdbId}?autoPlay=true`;
 }
 
 /**
  * Builds the Vidfast iframe URL for a TV series episode.
- * Example: https://vidfast.vc/tv/95396/1/1
+ * Example: https://player.vidfast.vc/tv/95396/1/1?autoPlay=true
  */
 export function getTvEmbedUrl(
   tmdbId: number | string,
   season: number | string = 1,
   episode: number | string = 1
 ): string {
-  return `${VIDFAST_BASE_URL}/tv/${tmdbId}/${season}/${episode}`;
+  return `${VIDFAST_BASE_URL}/tv/${tmdbId}/${season}/${episode}?autoPlay=true`;
 }
 
 /**
@@ -385,7 +390,7 @@ export function getVidCoreTvEmbedUrl(
 }
 
 /**
- * Updates theme color query parameters on Vidora, VidLink, or VidCore embed URLs to match the active theme.
+ * Updates theme color query parameters on VidFast, Vidora, VidLink, or VidCore embed URLs to match the active theme.
  */
 export function applyPlayerThemeParams(
   embedUrl: string,
@@ -400,6 +405,32 @@ export function applyPlayerThemeParams(
       url.searchParams.set("primaryColor", colors.primaryColor);
       url.searchParams.set("secondaryColor", colors.secondaryColor);
       url.searchParams.set("iconColor", colors.iconColor);
+    }
+    return url.toString();
+  } catch {
+    return embedUrl;
+  }
+}
+
+/**
+ * Adds the resume position to an embed URL using each source's own parameter.
+ * VidRift has no URL parameter; it is resumed with a vidrift:resume message instead.
+ */
+export function applyStartTimeParam(
+  embedUrl: string,
+  sourceId: StreamSourceId | undefined,
+  startAt?: number
+): string {
+  if (!startAt || !sourceId || sourceId === "vidrift") return embedUrl;
+  try {
+    const url = new URL(embedUrl);
+    const seconds = String(Math.floor(startAt));
+    if (sourceId === "cinesrc") {
+      url.searchParams.set("t", seconds);
+      // Seek straight away instead of asking "Continue / Restart"
+      url.searchParams.set("continueprompt", "false");
+    } else {
+      url.searchParams.set("startAt", seconds);
     }
     return url.toString();
   } catch {
@@ -636,6 +667,24 @@ export function isTvDetailsUnreleased(
   }
 
   return false;
+}
+
+/**
+ * Returns true if an episode has aired. An episode without an air date counts as
+ * aired only when a later episode of the same season already has.
+ */
+export function isEpisodeAired(
+  episode: Episode,
+  seasonEpisodes: Episode[],
+  todayIso: string
+): boolean {
+  if (episode.air_date) return episode.air_date <= todayIso;
+  return seasonEpisodes.some(
+    (other) =>
+      other.episode_number > episode.episode_number &&
+      Boolean(other.air_date) &&
+      other.air_date! <= todayIso
+  );
 }
 
 /**
