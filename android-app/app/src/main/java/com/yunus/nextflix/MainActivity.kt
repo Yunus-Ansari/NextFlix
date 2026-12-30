@@ -71,10 +71,14 @@ class MainActivity : AppCompatActivity() {
         swipeRefresh = findViewById(R.id.swipeRefresh)
         fullscreenContainer = findViewById(R.id.fullscreenContainer)
 
-        // Apply system status bar, display cutout, and navigation bar padding ONLY in this Android app
+        // Apply system status bar, display cutout, and navigation bar padding ONLY in this Android app.
+        // The keyboard counts too: from Android 15 the window no longer shrinks for it by itself,
+        // so without this it covers the field being typed in (such as the password on the login page).
         ViewCompat.setOnApplyWindowInsetsListener(swipeRefresh) { view, windowInsets ->
             val bars = windowInsets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
             )
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             WindowInsetsCompat.CONSUMED
@@ -104,9 +108,9 @@ class MainActivity : AppCompatActivity() {
             setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = false
             val appVersion = try {
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "1.3.0"
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "1.3.1"
             } catch (_: Exception) {
-                "1.3.0"
+                "1.3.1"
             }
             // The website switches to its TV layout and remote handling when it sees NextFlixTV
             val tvMarker = if (isTv) " NextFlixTV" else ""
