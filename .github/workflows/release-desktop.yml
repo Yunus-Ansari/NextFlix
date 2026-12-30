@@ -49,10 +49,11 @@ jobs:
           body: |
             Official NextFlix WebView apps for Windows Desktop and Android with built-in pop-up & ad-redirect blocking.
             - **Windows:** `NextFlix-Windows.exe` (v1.1.0, portable, no installer needed)
-            - **Android phones, tablets, and Google TV:** `NextFlix.apk` (v1.3.0). If you have v1.1.0 or older, uninstall it first.
-            - **Previous Android versions:** `NextFlix-1.2.0.apk`, `NextFlix-1.1.0.apk`
+            - **Android phones, tablets, and Google TV:** `NextFlix.apk` (v1.3.1). If you have v1.1.0 or older, uninstall it first.
+            - **Previous Android versions:** `NextFlix-1.3.0.apk`, `NextFlix-1.2.0.apk`, `NextFlix-1.1.0.apk`
           files: |
             desktop-app/dist/NextFlix-Windows.exe
             public/downloads/NextFlix.apk
+            releases/NextFlix-1.3.0.apk
             releases/NextFlix-1.2.0.apk
             releases/NextFlix-1.1.0.apk

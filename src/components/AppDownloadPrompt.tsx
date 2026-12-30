@@ -28,7 +28,7 @@ const DESKTOP_DOWNLOAD_URL =
   "https://github.com/Yunus-Ansari/NextFlix/releases/latest/download/NextFlix-Windows.exe";
 
 // These describe public/downloads/NextFlix.apk, so change them together with that file
-const LATEST_ANDROID_VERSION = "1.3.0";
+const LATEST_ANDROID_VERSION = "1.3.1";
 const ANDROID_APK_SIZE = "2.7 MB";
 // Older versions were signed with a different key, so Android won't update them in place
 const FIRST_UPDATABLE_ANDROID_VERSION = "1.2.0";
