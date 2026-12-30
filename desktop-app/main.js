@@ -1,5 +1,5 @@
 const path = require("path");
-const { app, BrowserWindow, shell, Menu } = require("electron");
+const { app, BrowserWindow, shell, Menu, session } = require("electron");
 
 const APP_URL = "https://next-flix-omega.vercel.app";
 
@@ -12,6 +12,35 @@ const ALLOWED_EXTERNAL_PREFIXES = [
   "https://youtu.be/",
   "https://github.com/Yunus-Ansari",
 ];
+
+// Ad scripts loaded by third-party players. One of them covers the video with a fake
+// "Confirm you're not a robot" QR code. Keep in step with AdBlocker.kt in the Android apps.
+const AD_HOSTS = ["bablahsigns.cyou", "subpartproudly.com"];
+// The ad network changes domains often but keeps this address shape: /r6b35757043b58/154554
+const AD_SCRIPT_PATH = /^\/r[A-Za-z0-9]{10,16}\/\d{5,7}$/;
+
+function isAdRequest(rawUrl) {
+  try {
+    const { hostname, pathname } = new URL(rawUrl);
+    return (
+      AD_HOSTS.some((host) => hostname === host || hostname.endsWith(`.${host}`)) ||
+      AD_SCRIPT_PATH.test(pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function blockAds() {
+  session.defaultSession.webRequest.onBeforeRequest(
+    { urls: ["https://*/*", "http://*/*"] },
+    (details, callback) => {
+      callback({
+        cancel: details.resourceType !== "mainFrame" && isAdRequest(details.url),
+      });
+    }
+  );
+}
 
 function isNextFlixOrigin(rawUrl) {
   try {
@@ -101,6 +130,7 @@ function createWindow() {
 
 app.whenReady().then(() => {
   app.userAgentFallback = `${app.userAgentFallback} NextFlixDesktop/${app.getVersion()}`;
+  blockAds();
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
