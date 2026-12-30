@@ -28,12 +28,12 @@ const DESKTOP_DOWNLOAD_URL =
   "https://github.com/Yunus-Ansari/NextFlix/releases/latest/download/NextFlix-Windows.exe";
 
 // These describe public/downloads/NextFlix.apk, so change them together with that file
-const LATEST_ANDROID_VERSION = "1.2.0";
+const LATEST_ANDROID_VERSION = "1.3.0";
 const ANDROID_APK_SIZE = "2.7 MB";
 // Older versions were signed with a different key, so Android won't update them in place
 const FIRST_UPDATABLE_ANDROID_VERSION = "1.2.0";
 const LATEST_DESKTOP_VERSION =
-  process.env.NEXT_PUBLIC_LATEST_DESKTOP_VERSION || "1.0.0";
+  process.env.NEXT_PUBLIC_LATEST_DESKTOP_VERSION || "1.1.0";
 
 type DetectedPlatform = "android" | "desktop" | "other";
 
@@ -367,7 +367,7 @@ export function AppDownloadPrompt() {
           </h2>
           <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
             {isAndroid
-              ? "Dedicated mobile player with automatic pop-up and ad-redirect blocking."
+              ? "For phones, tablets, and Google TV, with automatic pop-up and ad-redirect blocking."
               : "Watch in a distraction-free Windows app with built-in pop-up blocking."}
           </p>
 
@@ -412,7 +412,7 @@ export function AppDownloadPrompt() {
                   <Monitor className="h-4 w-4 shrink-0 text-[var(--accent)]" />
                   <span>Windows Desktop App</span>
                 </span>
-                <span className="text-[11px] text-[var(--text-muted)]">.exe</span>
+                <span className="text-[11px] text-[var(--text-muted)]">v{LATEST_DESKTOP_VERSION} · .exe</span>
               </a>
             </>
           ) : (
@@ -429,7 +429,7 @@ export function AppDownloadPrompt() {
                   <span>Download for Windows</span>
                 </span>
                 <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold">
-                  .exe
+                  v{LATEST_DESKTOP_VERSION} · .exe
                 </span>
               </a>
 
