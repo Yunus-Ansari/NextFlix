@@ -701,6 +701,7 @@ export function HeroCarousel({
                 {!desktopUnreleased && (
                   <Link
                     href={desktopWatchHref}
+                    data-spatial-default="true"
                     className="nf-focus-ring flex min-h-[46px] items-center gap-2 rounded-2xl bg-[var(--accent)] px-6 py-3 text-sm font-bold text-white shadow-[0_10px_28px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)]"
                   >
                     <Play className="h-4 w-4 fill-white" />

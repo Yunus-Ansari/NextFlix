@@ -24,8 +24,8 @@ android {
         minSdk = 21
         // SDK 33 avoids Android 11 OEM installer parse quirks seen with targetSdk 35
         targetSdk = 33
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
     }
 
     signingConfigs {

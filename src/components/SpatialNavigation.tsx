@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
+import { isTvApp } from "@/lib/tvApp";
 
 type Direction = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight";
 
@@ -12,6 +14,14 @@ const FOCUSABLE_SELECTOR = [
   "textarea:not(:disabled)",
   "[tabindex]:not([tabindex='-1'])",
 ].join(",");
+
+/** Single-line text boxes, where Up/Down have no use and can move the focus instead */
+function isTextInput(el: HTMLElement | null): boolean {
+  return (
+    el?.tagName === "INPUT" &&
+    !["range", "number", "date", "time"].includes((el as HTMLInputElement).type)
+  );
+}
 
 function isTypingOrSliderTarget(el: HTMLElement | null): boolean {
   if (!el) return false;
@@ -55,7 +65,8 @@ function isElementVisible(el: HTMLElement): boolean {
   if (
     style.display === "none" ||
     style.visibility === "hidden" ||
-    style.pointerEvents === "none" ||
+    // The player frame lets clicks through to the video but still takes focus
+    (style.pointerEvents === "none" && !el.hasAttribute("data-player-stage")) ||
     Number(style.opacity) === 0
   ) {
     return false;
@@ -211,6 +222,15 @@ function scrollFocusIntoCenter(el: HTMLElement, inOverlay: boolean) {
   window.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
 }
 
+/** Where focus starts on a page: the main action if one is marked, otherwise the first control */
+function pickEntryPoint(candidates: HTMLElement[]): HTMLElement | null {
+  return (
+    candidates.find((el) => el.hasAttribute("data-spatial-default")) ??
+    candidates[0] ??
+    null
+  );
+}
+
 function getHeaderFocusTarget(): HTMLElement | null {
   const header = document.querySelector("header");
   if (!header) return null;
@@ -223,6 +243,23 @@ function getHeaderFocusTarget(): HTMLElement | null {
   return activeNav ?? candidates[0] ?? null;
 }
 
+function getFullscreenElement(): Element | null {
+  const doc = document as Document & { webkitFullscreenElement?: Element | null };
+  return doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+}
+
+/** Moves from the outer player frame to the controls (or into the embed when it draws its own) */
+function focusPlayerControls(stage: HTMLElement) {
+  stage.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
+  );
+}
+
+interface TvBackWindow extends Window {
+  /** Called by the Android TV app when Back is pressed. True means the page handled it. */
+  __nextflixTvBack?: () => boolean;
+}
+
 /**
  * Lightweight global D-pad / arrow-key spatial navigation for Android TV & projector remotes
  * (and laptop testing with arrow keys + Backspace as Back).
@@ -233,13 +270,148 @@ function getHeaderFocusTarget(): HTMLElement | null {
  * - Automatically scopes inside open dialogs/menus and yields Left/Right to VidRift's custom player skip shortcuts.
  */
 export function SpatialNavigation() {
+  const pathname = usePathname();
+
+  // On a TV something should always be highlighted, so focus the main action when a page opens
+  useEffect(() => {
+    if (!isTvApp()) return;
+    let tries = 0;
+    const id = setInterval(() => {
+      tries += 1;
+      const active = document.activeElement;
+      const main = document.querySelector("main");
+      const target = main?.querySelector<HTMLElement>("[data-spatial-default]");
+      const nothingFocused = !active || active === document.body;
+      if (
+        nothingFocused &&
+        target &&
+        isElementVisible(target) &&
+        getActiveScope() === document.body
+      ) {
+        target.focus({ preventScroll: true });
+      }
+      // Keep going for a while: the player swaps its focus stop once the video starts
+      if (tries >= 60) clearInterval(id);
+    }, 400);
+    return () => clearInterval(id);
+  }, [pathname]);
+
+  // Android moves the focus to the first link (or the bare iframe) each time the video enters or
+  // leaves fullscreen, so put it back on the player
+  useEffect(() => {
+    if (!isTvApp()) return;
+    let timers: ReturnType<typeof setTimeout>[] = [];
+
+    function refocusPlayer() {
+      const fullscreen = getFullscreenElement();
+      const active = document.activeElement;
+      if (fullscreen?.tagName === "IFRAME") {
+        (fullscreen as HTMLElement).focus();
+        return;
+      }
+      const stage = document.querySelector<HTMLElement>(
+        '[data-player-stage="true"]'
+      );
+      const onPlayer = Boolean(
+        active?.closest('[data-nextflix-custom-player="true"]') ||
+          active?.hasAttribute("data-player-stage")
+      );
+      if (stage && !onPlayer) stage.focus({ preventScroll: true });
+    }
+
+    function handleFullscreenChange() {
+      timers.forEach(clearTimeout);
+      // Android's own focus change can land a little after the event
+      timers = [50, 250, 700, 1500].map((ms) => setTimeout(refocusPlayer, ms));
+    }
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => {
+      timers.forEach(clearTimeout);
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    };
+  }, []);
+
+  // Remote control Back button (Android TV app only)
+  useEffect(() => {
+    let lastContentFocus: HTMLElement | null = null;
+
+    function rememberContentFocus(e: FocusEvent) {
+      const el = e.target;
+      if (
+        el instanceof HTMLElement &&
+        !el.closest('[role="dialog"], [role="menu"], [role="listbox"]')
+      ) {
+        lastContentFocus = el;
+      }
+    }
+
+    function handleTvBack(): boolean {
+      const active = document.activeElement as HTMLElement | null;
+
+      // 1) Close the open dialog or menu and return to the button that opened it
+      if (getActiveScope() !== document.body) {
+        (active ?? document.body).dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+        );
+        const returnTo = lastContentFocus;
+        requestAnimationFrame(() => {
+          const lost =
+            !document.activeElement || document.activeElement === document.body;
+          if (lost && returnTo?.isConnected) {
+            returnTo.focus({ preventScroll: true });
+          }
+        });
+        return true;
+      }
+
+      // 2) Fullscreen video: let the app leave fullscreen
+      if (getFullscreenElement()) return false;
+
+      // 3) Inside the player controls or embed: step out to the player frame
+      const stage = document.querySelector<HTMLElement>(
+        '[data-player-stage="true"]'
+      );
+      const inPlayer =
+        active?.tagName === "IFRAME" ||
+        Boolean(active?.closest('[data-nextflix-custom-player="true"]'));
+      if (stage && inPlayer && active !== stage) {
+        active?.blur();
+        stage.focus({ preventScroll: true });
+        return true;
+      }
+
+      // 4) Scrolled down on Home: go to the top before leaving the app
+      if (window.location.pathname === "/" && window.scrollY > 80) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        getHeaderFocusTarget()?.focus({ preventScroll: true });
+        return true;
+      }
+      return false;
+    }
+
+    const tvWindow = window as TvBackWindow;
+    tvWindow.__nextflixTvBack = handleTvBack;
+    document.addEventListener("focusin", rememberContentFocus);
+    return () => {
+      delete tvWindow.__nextflixTvBack;
+      document.removeEventListener("focusin", rememberContentFocus);
+    };
+  }, []);
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.defaultPrevented) return;
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
 
       const active = document.activeElement as HTMLElement | null;
-      if (isTypingOrSliderTarget(active)) return;
+      const isVerticalKey = e.key === "ArrowUp" || e.key === "ArrowDown";
+      if (
+        isTypingOrSliderTarget(active) &&
+        !(isVerticalKey && isTextInput(active))
+      ) {
+        return;
+      }
 
       const scope = getActiveScope();
       const inOverlay = scope !== document.body;
@@ -327,6 +499,24 @@ export function SpatialNavigation() {
       let next: HTMLElement | null = null;
       const inHeader = Boolean(!inOverlay && currentValid?.closest("header"));
 
+      if (!currentValid && !inOverlay && getFullscreenElement()) {
+        // Only the player is on screen, so never focus the page hidden behind it
+        e.preventDefault();
+        const stage = document.querySelector<HTMLElement>(
+          '[data-player-stage="true"]'
+        );
+        // Controls that just faded out come back by themselves on this key press
+        if (stage && !inCustomPlayer) {
+          stage.focus({ preventScroll: true });
+          focusPlayerControls(stage);
+        }
+        return;
+      }
+      if (!currentValid && inCustomPlayer) {
+        e.preventDefault();
+        return;
+      }
+
       if (!currentValid) {
         const mainRoot = inOverlay
           ? scope
@@ -334,7 +524,7 @@ export function SpatialNavigation() {
         const mainCandidates = allCandidates.filter((el) =>
           mainRoot.contains(el)
         );
-        next = mainCandidates[0] ?? allCandidates[0] ?? null;
+        next = pickEntryPoint(mainCandidates) ?? allCandidates[0] ?? null;
       } else if (inOverlay) {
         next = pickBestCandidate(currentValid, allCandidates, e.key);
       } else if (inHeader) {
@@ -343,7 +533,7 @@ export function SpatialNavigation() {
           const mainCandidates = mainRoot
             ? allCandidates.filter((el) => mainRoot.contains(el))
             : [];
-          next = mainCandidates[0] ?? null;
+          next = pickEntryPoint(mainCandidates);
         } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
           const headerCandidates = allCandidates.filter((el) =>
             el.closest("header")
@@ -351,6 +541,12 @@ export function SpatialNavigation() {
           next = pickBestCandidate(currentValid, headerCandidates, e.key);
         }
       } else if (!inOverlay && onPlayerStage) {
+        if (getFullscreenElement()) {
+          // The page around the player is hidden in fullscreen, so arrows open the controls
+          e.preventDefault();
+          focusPlayerControls(currentValid);
+          return;
+        }
         // Outer Player Frame mode: DO NOT enter player controls until user presses Enter/OK.
         // Up/Down smoothly skip the player to the toolbar above or Watch Info / Episodes below.
         const stageRect = currentValid.getBoundingClientRect();
@@ -465,6 +661,23 @@ export function SpatialNavigation() {
             pickBestCandidate(currentValid, sameSectionCandidates, e.key) ??
             pickBestCandidate(currentValid, contentCandidates, e.key);
         }
+      }
+
+      // Up from the top of the page opens the header, since a remote has no Backspace key
+      if (
+        !next &&
+        e.key === "ArrowUp" &&
+        !inOverlay &&
+        !inHeader &&
+        !getFullscreenElement()
+      ) {
+        const headerTarget = getHeaderFocusTarget();
+        if (headerTarget) {
+          e.preventDefault();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          headerTarget.focus({ preventScroll: true });
+        }
+        return;
       }
 
       if (!next) return;

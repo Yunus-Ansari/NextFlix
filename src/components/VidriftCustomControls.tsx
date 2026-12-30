@@ -124,6 +124,8 @@ const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const SUB_SIZE_OPTIONS = [75, 100, 125, 150, 175];
 const SUB_COLOR_OPTIONS = ["#ffffff", "#facc15", "#38bdf8", "#4ade80"];
 const IDLE_HIDE_MS = 3000;
+/** Longer than for a mouse, because moving along the controls takes several presses */
+const KEYBOARD_IDLE_HIDE_MS = 5000;
 
 function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -261,6 +263,7 @@ export function VidriftCustomControls({
   const [isCompactHeight, setIsCompactHeight] = useState(false);
   const [controlsForceHidden, setControlsForceHidden] = useState(false);
   const [hasKeyboardFocus, setHasKeyboardFocus] = useState(false);
+  const [keyActivityTick, setKeyActivityTick] = useState(0);
   const [volumeAdjusting, setVolumeAdjusting] = useState(false);
   const [isDraggingVol, setIsDraggingVol] = useState(false);
   const [volHover, setVolHover] = useState(false);
@@ -430,6 +433,13 @@ export function VidriftCustomControls({
     };
   }, []);
 
+  // Focus alone would keep the controls on screen for the whole movie when using a remote
+  useEffect(() => {
+    if (!hasKeyboardFocus || isPaused || openMenu || isScrubbing) return;
+    const id = setTimeout(() => setHasKeyboardFocus(false), KEYBOARD_IDLE_HIDE_MS);
+    return () => clearTimeout(id);
+  }, [hasKeyboardFocus, isPaused, isScrubbing, keyActivityTick, openMenu]);
+
   const closeMenu = useCallback(() => {
     setOpenMenu(null);
     setSettingsPage("main");
@@ -525,6 +535,13 @@ export function VidriftCustomControls({
       const inDialog = Boolean(
         target?.closest('[role="dialog"], [role="menu"], [role="listbox"]')
       );
+
+      if (inPlayerControl && !onPlayerStage) {
+        // Any key brings hidden controls back and restarts the hide countdown
+        setHasKeyboardFocus(true);
+        setKeyActivityTick((n) => n + 1);
+        bumpLocalVisibility();
+      }
 
       if (e.key === "Enter" && onPlayerStage) {
         // Enter on outer Player Frame enters player mode directly on the Seek bar (without pausing)
@@ -640,6 +657,25 @@ export function VidriftCustomControls({
     volume,
     volumeAdjusting,
   ]);
+
+  // Play/Pause, Rewind and Fast Forward buttons on a TV remote (sent by the Android TV app)
+  useEffect(() => {
+    function handleMediaKey(e: Event) {
+      const action = (e as CustomEvent<string>).detail;
+      if (action === "rewind" || action === "forward") {
+        handleSkip(action === "forward" ? 10 : -10);
+        return;
+      }
+      const nextPaused = action === "toggle" ? !isPaused : action === "pause";
+      setLocalPaused(nextPaused);
+      if (pauseClearTimerRef.current) clearTimeout(pauseClearTimerRef.current);
+      pauseClearTimerRef.current = setTimeout(() => setLocalPaused(null), 1000);
+      send({ type: nextPaused ? "vidrift:pause" : "vidrift:play" });
+      bumpLocalVisibility();
+    }
+    window.addEventListener("nextflix:media-key", handleMediaKey);
+    return () => window.removeEventListener("nextflix:media-key", handleMediaKey);
+  }, [bumpLocalVisibility, handleSkip, isPaused, send]);
 
   const computeRatioFromClientX = useCallback((clientX: number): number => {
     const el = progressBarRef.current;
@@ -1537,6 +1573,7 @@ export function VidriftCustomControls({
         {gestureActive && (
           <div
             data-player-stage="true"
+            data-spatial-default="true"
             role="button"
             tabIndex={0}
             aria-label="Video player. Press Enter to control playback, or Down to scroll the page."

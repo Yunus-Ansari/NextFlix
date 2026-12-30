@@ -17,6 +17,7 @@ import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -119,6 +120,19 @@ class MainActivity : Activity() {
         }
 
         webView.webViewClient = object : WebViewClient() {
+            // Runs on a background thread, so it must not touch the WebView
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+                val uri = request?.url ?: return null
+                return if (AdBlocker.shouldBlock(uri, request.isForMainFrame)) {
+                    AdBlocker.emptyResponse()
+                } else {
+                    null
+                }
+            }
+
             override fun shouldOverrideUrlLoading(
                 view: WebView?,
                 request: WebResourceRequest?
@@ -191,6 +205,8 @@ class MainActivity : Activity() {
                     )
                 )
                 fullscreenContainer.visibility = View.VISIBLE
+                // Without this the remote's keys have no focused view to go to
+                view?.requestFocus()
                 hideSystemBars()
             }
 

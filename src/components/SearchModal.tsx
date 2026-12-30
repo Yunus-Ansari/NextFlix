@@ -178,6 +178,15 @@ export function SearchModal({
     }
   }
 
+  /** Arrow keys only move the highlight, so the list has to be scrolled along with it */
+  function scrollActiveResultIntoView() {
+    requestAnimationFrame(() => {
+      document
+        .querySelector("[data-active-result]")
+        ?.scrollIntoView({ block: "nearest" });
+    });
+  }
+
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Escape") {
       onClose();
@@ -188,6 +197,7 @@ export function SearchModal({
       e.preventDefault();
       if (results.length > 0) {
         setActiveIndex((prev) => (prev + 1) % results.length);
+        scrollActiveResultIntoView();
       }
       return;
     }
@@ -196,6 +206,7 @@ export function SearchModal({
       e.preventDefault();
       if (results.length > 0) {
         setActiveIndex((prev) => (prev <= 0 ? results.length - 1 : prev - 1));
+        scrollActiveResultIntoView();
       }
       return;
     }
@@ -390,9 +401,10 @@ export function SearchModal({
                     type="button"
                     onClick={() => openMediaItem(item)}
                     onMouseEnter={() => setActiveIndex(idx)}
+                    data-active-result={isSelected || undefined}
                     className={`flex w-full cursor-pointer items-center gap-3.5 rounded-xl p-2.5 text-left transition ${
                       isSelected
-                        ? "bg-[var(--bg-elevated)]"
+                        ? "bg-[var(--bg-elevated)] ring-2 ring-inset ring-[var(--accent)]"
                         : "hover:bg-[var(--bg-elevated)]/60"
                     }`}
                   >

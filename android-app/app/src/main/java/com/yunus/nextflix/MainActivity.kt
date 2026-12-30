@@ -1,18 +1,23 @@
 package com.yunus.nextflix
 
 import android.annotation.SuppressLint
+import android.app.UiModeManager
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Message
+import android.view.KeyEvent
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -33,6 +38,13 @@ class MainActivity : AppCompatActivity() {
 
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+
+    // TVs report a 540dp smallest width, so screen size alone would mistake them for phones
+    private val isTv: Boolean by lazy {
+        val uiMode = getSystemService(UI_MODE_SERVICE) as? UiModeManager
+        uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    }
 
     companion object {
         private const val APP_URL = "https://next-flix-omega.vercel.app"
@@ -74,6 +86,11 @@ class MainActivity : AppCompatActivity() {
         cookieManager.setAcceptThirdPartyCookies(webView, true)
 
         webView.setBackgroundColor(Color.parseColor("#0A0A0F"))
+        if (isTv) {
+            swipeRefresh.isEnabled = false
+            hideSystemBars()
+        }
+
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -87,11 +104,13 @@ class MainActivity : AppCompatActivity() {
             setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = false
             val appVersion = try {
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "1.2.0"
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "1.3.0"
             } catch (_: Exception) {
-                "1.2.0"
+                "1.3.0"
             }
-            userAgentString = "$userAgentString NextFlixAndroid/$appVersion"
+            // The website switches to its TV layout and remote handling when it sees NextFlixTV
+            val tvMarker = if (isTv) " NextFlixTV" else ""
+            userAgentString = "$userAgentString NextFlixAndroid/$appVersion$tvMarker"
         }
         webView.addJavascriptInterface(NextFlixBridge(), "NextFlixNative")
         webView.setDownloadListener { url, _, _, _, _ ->
@@ -105,7 +124,7 @@ class MainActivity : AppCompatActivity() {
 
         // Disable pull-to-refresh while scrolling down inside the page
         webView.setOnScrollChangeListener { _, _, scrollY, _, _ ->
-            swipeRefresh.isEnabled = scrollY == 0 && customView == null
+            swipeRefresh.isEnabled = !isTv && scrollY == 0 && customView == null
         }
 
         swipeRefresh.setColorSchemeColors(Color.parseColor("#F43F5E"))
@@ -115,6 +134,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         webView.webViewClient = object : WebViewClient() {
+            // Runs on a background thread, so it must not touch the WebView
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+                val uri = request?.url ?: return null
+                return if (AdBlocker.shouldBlock(uri, request.isForMainFrame)) {
+                    AdBlocker.emptyResponse()
+                } else {
+                    null
+                }
+            }
+
             override fun shouldOverrideUrlLoading(
                 view: WebView?,
                 request: WebResourceRequest?
@@ -196,6 +228,8 @@ class MainActivity : AppCompatActivity() {
                 swipeRefresh.visibility = View.GONE
                 fullscreenContainer.visibility = View.VISIBLE
                 fullscreenContainer.addView(view)
+                // Without this the remote's keys keep going to the hidden page
+                view?.requestFocus()
                 requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 hideSystemBars()
             }
@@ -207,6 +241,20 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (!isTv) {
+                    goBackOrExit()
+                    return
+                }
+                // On a remote, Back first closes menus and leaves the player controls.
+                // The page answers true when it has handled the press itself.
+                webView.evaluateJavascript(
+                    "Boolean(window.__nextflixTvBack && window.__nextflixTvBack())"
+                ) { handled ->
+                    if (handled != "true") goBackOrExit()
+                }
+            }
+
+            private fun goBackOrExit() {
                 if (customView != null) {
                     exitFullscreenVideo()
                 } else if (webView.canGoBack()) {
@@ -223,6 +271,28 @@ class MainActivity : AppCompatActivity() {
         } else {
             webView.loadUrl(APP_URL)
         }
+    }
+
+    // The WebView ignores the remote's media buttons, so pass them to the page's player
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val action = if (isTv) mediaActionFor(event.keyCode) else null
+        if (action == null) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            webView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('nextflix:media-key',{detail:'$action'}))",
+                null
+            )
+        }
+        return true
+    }
+
+    private fun mediaActionFor(keyCode: Int): String? = when (keyCode) {
+        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> "toggle"
+        KeyEvent.KEYCODE_MEDIA_PLAY -> "play"
+        KeyEvent.KEYCODE_MEDIA_PAUSE -> "pause"
+        KeyEvent.KEYCODE_MEDIA_REWIND -> "rewind"
+        KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> "forward"
+        else -> null
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -256,9 +326,11 @@ class MainActivity : AppCompatActivity() {
         customViewCallback = null
         requestedOrientation = getDefaultAppOrientation()
         showSystemBars()
+        webView.requestFocus()
     }
 
     private fun getDefaultAppOrientation(): Int {
+        if (isTv) return ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         val isPhone = resources.configuration.smallestScreenWidthDp < 600
         return if (isPhone) {
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -275,6 +347,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSystemBars() {
+        if (isTv) return
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.show(WindowInsetsCompat.Type.systemBars())
     }

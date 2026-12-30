@@ -595,3 +595,28 @@ html[data-modal-open="true"] .nf-bottom-nav {
 .nf-shelf-track > :last-child:focus-visible .nf-card-focus-child {
   transform-origin: right center;
 }
+
+/* TV app: shelves scroll by moving the focus, so the mouse arrows would only be extra remote stops */
+[data-tv] button[aria-label^="Scroll "] {
+  display: none;
+}
+
+/* Keyboard shortcut hints mean nothing on a remote */
+[data-tv] kbd {
+  display: none;
+}
+
+/* Leave room for the sticky header when the remote scrolls something into view */
+[data-tv] {
+  scroll-padding-block: 92px 16px;
+}
+
+/* Fit the header, player toolbar, and whole player (with its controls) on a TV screen */
+[data-tv] .nf-player-frame {
+  max-width: calc((100vh - 172px) * 16 / 9);
+}
+
+/* No focus frame around the picture while watching in fullscreen */
+:fullscreen [data-player-stage="true"]:focus-visible {
+  box-shadow: none;
+}

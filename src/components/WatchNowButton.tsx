@@ -142,6 +142,7 @@ export function WatchNowButton(props: WatchNowButtonProps) {
   return (
     <Link
       href={target.href}
+      data-spatial-default="true"
       className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-6 py-2.5 text-sm font-bold text-white shadow-[0_12px_28px_-6px_var(--accent-glow)] transition hover:bg-[var(--accent-hover)] active:scale-[0.98] sm:min-h-[48px] sm:w-auto"
     >
       <Play className="h-4 w-4 fill-white" />

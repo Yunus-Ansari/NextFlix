@@ -43,6 +43,7 @@ import {
   type StreamSourceId,
   type StreamSourceOption,
 } from "@/lib/media";
+import { isTvApp } from "@/lib/tvApp";
 
 const SOURCE_STORAGE_KEY = "nextflix_stream_source";
 const SKIPPED_SOURCES_KEY = "nextflix_skipped_sources";
@@ -328,6 +329,8 @@ function lockLandscapeOrientation() {
 
 function restorePortraitOrientation(forcePortrait = false) {
   if (typeof window === "undefined") return;
+  // A TV has no portrait to go back to
+  if (isTvApp()) return;
   try {
     (window as NextFlixNativeWindow).NextFlixNative?.setLandscape?.(false);
   } catch {
@@ -637,6 +640,9 @@ export function VidfastPlayer({
   const frameKey = String(frame.id);
   const [loadedFrameKey, setLoadedFrameKey] = useState<string | null>(null);
   const isIframeLoading = loadedFrameKey !== frameKey;
+  // VidRift's custom controls bring their own focus stop once the video has started
+  const hasCustomStage =
+    isVidRiftActive && useVidriftCustomUi && vidriftHasInteracted;
   const [playingFrameKey, setPlayingFrameKey] = useState<string | null>(null);
   // The saved theme is restored just after mount, so let theme changes through until
   // playback starts. After that a new theme waits for the next reload.
@@ -1859,7 +1865,7 @@ export function VidfastPlayer({
           className={
             isTheater
               ? "relative flex-1 w-full bg-black"
-              : "mx-auto w-full max-w-[calc(82vh*16/9)] bg-black"
+              : "nf-player-frame mx-auto w-full max-w-[calc(82vh*16/9)] bg-black"
           }
         >
         <div
@@ -1975,6 +1981,25 @@ export function VidfastPlayer({
                 setVidriftTime(t);
                 setVidriftTimeUpdatedAt(Date.now());
               }}
+            />
+          )}
+
+          {/* Remote/keyboard stop for players that draw their own controls: Enter moves into the player */}
+          {!isIframeLoading && !hasCustomStage && (
+            <div
+              data-player-stage="true"
+              data-spatial-default="true"
+              role="button"
+              tabIndex={0}
+              aria-label="Video player. Press Enter to use its controls."
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (isVidRiftActive) sendVidrift({ type: "vidrift:play" });
+                iframeRef.current?.focus();
+              }}
+              className="pointer-events-none absolute inset-0 z-10"
             />
           )}
 
